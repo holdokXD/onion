@@ -1,0 +1,1031 @@
+return function(ctx)
+	local mk,tw,round,strokeOf,addSoftGlow,lbl,addScrollFade,fadeOutTree=ctx.mk,ctx.tw,ctx.round,ctx.strokeOf,ctx.addSoftGlow,ctx.lbl,ctx.addScrollFade,ctx.fadeOutTree
+	local K,C,S,player=ctx.K,ctx.C,ctx.S,ctx.player
+	local tr,bindText,rawKey,lowerU,matchQuery=ctx.tr,ctx.bindText,ctx.rawKey,ctx.lowerU,ctx.matchQuery
+
+	local menuW,menuH=500,300
+	local menuBackdrop=mk("Frame",ctx.gui,{
+		Name="MenuBackdrop",
+		Size=UDim2.fromScale(1,1),
+		BackgroundColor3=Color3.new(0,0,0),
+		BackgroundTransparency=1,
+		BorderSizePixel=0,
+		Active=false,
+		Visible=false,
+		ZIndex=1
+	})
+	ctx.menuBackdrop=menuBackdrop
+
+	local topBar=mk("TextButton",ctx.gui,{
+		Name="TopBar",
+		AnchorPoint=Vector2.new(.5,0),
+		Position=UDim2.new(.5,0,0,10),
+		Size=UDim2.fromOffset(0,32),
+		AutomaticSize=Enum.AutomaticSize.X,
+		BackgroundColor3=Color3.new(0,0,0),
+		BorderSizePixel=0,
+		Text="",
+		AutoButtonColor=false,
+		ZIndex=20
+	})
+	round(topBar,16)
+	addSoftGlow(topBar,16,true)
+	ctx.topBar=topBar
+
+	local topItems={}
+	ctx.topItems=topItems
+	local gameLbl,timeLbl,fpsLbl
+	do
+		local topContent=mk("Frame",topBar,{
+			Size=UDim2.fromOffset(0,32),
+			AutomaticSize=Enum.AutomaticSize.X,
+			BackgroundTransparency=1,
+			ZIndex=21
+		})
+		mk("UIPadding",topContent,{PaddingLeft=UDim.new(0,14),PaddingRight=UDim.new(0,14)})
+		mk("UIListLayout",topContent,{
+			FillDirection=Enum.FillDirection.Horizontal,
+			VerticalAlignment=Enum.VerticalAlignment.Center,
+			Padding=UDim.new(0,8),
+			SortOrder=Enum.SortOrder.LayoutOrder
+		})
+		mk("TextLabel",topContent,{
+			LayoutOrder=1,
+			BackgroundTransparency=1,
+			Size=UDim2.fromOffset(0,20),
+			AutomaticSize=Enum.AutomaticSize.X,
+			Text=K.TITLE,
+			TextColor3=Color3.fromRGB(238,238,242),
+			TextSize=12,
+			Font=Enum.Font.GothamSemibold,
+			ZIndex=22
+		})
+		local function addTopItem(key,order,initText,vis,fixedW)
+			local wrap=mk("Frame",topContent,{
+				LayoutOrder=order,
+				BackgroundTransparency=1,
+				Size=UDim2.fromOffset(0,20),
+				AutomaticSize=Enum.AutomaticSize.X,
+				Visible=vis~=false,
+				ZIndex=22
+			})
+			mk("UIListLayout",wrap,{
+				FillDirection=Enum.FillDirection.Horizontal,
+				VerticalAlignment=Enum.VerticalAlignment.Center,
+				Padding=UDim.new(0,8),
+				SortOrder=Enum.SortOrder.LayoutOrder
+			})
+			mk("Frame",wrap,{
+				LayoutOrder=1,
+				Size=UDim2.fromOffset(1,12),
+				BackgroundColor3=Color3.fromRGB(48,48,52),
+				BorderSizePixel=0,
+				ZIndex=22
+			})
+			local t=mk("TextLabel",wrap,{
+				LayoutOrder=2,
+				BackgroundTransparency=1,
+				Size=UDim2.fromOffset(fixedW or 0,20),
+				AutomaticSize=fixedW and Enum.AutomaticSize.None or Enum.AutomaticSize.X,
+				Text=initText,
+				TextColor3=Color3.fromRGB(185,185,192),
+				TextSize=11,
+				Font=Enum.Font.GothamMedium,
+				TextXAlignment=fixedW and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left,
+				ZIndex=22
+			})
+			topItems[key]={wrap=wrap,lbl=t}
+			return t
+		end
+		addTopItem("Nick",2,player.DisplayName,false)
+		gameLbl=addTopItem("Game",3,"...",true)
+		timeLbl=addTopItem("Time",4,"00:00:00",true,54)
+		fpsLbl=addTopItem("FPS",5,"60 FPS",true,46)
+	end
+
+	local menuX,menuY
+	do
+		local vp=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(960,540)
+		menuX=math.floor((vp.X-(menuW+K.PAD*2))*.5)
+		menuY=math.floor((vp.Y-(menuH+K.PAD*2))*.5)
+	end
+
+	local mainCanvas=mk("CanvasGroup",ctx.gui,{
+		Name="MainCanvas",
+		Size=UDim2.fromOffset(menuW+K.PAD*2,menuH+K.PAD*2),
+		Position=UDim2.fromOffset(menuX,menuY),
+		BackgroundTransparency=1,
+		GroupTransparency=1,
+		Visible=false,
+		ZIndex=2
+	})
+	ctx.mainCanvas=mainCanvas
+
+	local frame=mk("Frame",mainCanvas,{
+		Name="Main",
+		Size=UDim2.fromOffset(menuW,menuH),
+		Position=UDim2.fromOffset(K.PAD,K.PAD),
+		BackgroundColor3=Color3.new(0,0,0),
+		BorderSizePixel=0,
+		Active=true,
+		ZIndex=3
+	})
+	round(frame,25)
+	addSoftGlow(frame,25,true)
+	ctx.frame=frame
+
+	local close=mk("TextButton",frame,{
+		Size=UDim2.fromOffset(28,28),
+		Position=UDim2.new(1,-36,0,5),
+		BackgroundTransparency=1,
+		Text="×",
+		TextColor3=C.SUB,
+		TextSize=28,
+		Font=Enum.Font.GothamBold,
+		AutoButtonColor=false,
+		ZIndex=8
+	})
+
+	local resizeHandle=mk("TextButton",frame,{
+		Name="ResizeHandle",
+		Size=UDim2.fromOffset(24,24),
+		Position=UDim2.new(1,-24,1,-24),
+		BackgroundTransparency=1,
+		Text="",
+		AutoButtonColor=false,
+		ZIndex=14
+	})
+
+	local grip1=mk("Frame",resizeHandle,{
+		AnchorPoint=Vector2.new(.5,.5),
+		Position=UDim2.fromOffset(12,13),
+		Size=UDim2.fromOffset(10,1),
+		Rotation=-45,
+		BackgroundColor3=Color3.fromRGB(78,78,84),
+		BorderSizePixel=0,
+		ZIndex=15
+	})
+	round(grip1,1)
+
+	local grip2=mk("Frame",resizeHandle,{
+		AnchorPoint=Vector2.new(.5,.5),
+		Position=UDim2.fromOffset(14,15),
+		Size=UDim2.fromOffset(6,1),
+		Rotation=-45,
+		BackgroundColor3=Color3.fromRGB(78,78,84),
+		BorderSizePixel=0,
+		ZIndex=15
+	})
+	round(grip2,1)
+
+	local menuGroup=mk("Frame",frame,{
+		Name="MenuGroup",
+		Size=UDim2.fromScale(1,1),
+		BackgroundTransparency=1,
+		ZIndex=3
+	})
+
+	mk("Frame",menuGroup,{
+		Size=UDim2.new(0,1,1,-28),
+		Position=UDim2.new(1,-112,0,14),
+		BackgroundColor3=Color3.fromRGB(30,30,34),
+		BorderSizePixel=0,
+		ZIndex=4
+	})
+
+	local sidebar=mk("Frame",menuGroup,{
+		Name="Sidebar",
+		Size=UDim2.new(0,92,1,-56),
+		Position=UDim2.new(1,-102,0,42),
+		BackgroundTransparency=1,
+		ZIndex=4
+	})
+
+	local tabHighlight=mk("Frame",sidebar,{
+		Size=UDim2.new(1,0,0,32),
+		BackgroundColor3=Color3.fromRGB(22,22,26),
+		BorderSizePixel=0,
+		ZIndex=5
+	})
+	round(tabHighlight,10)
+	do
+		local tabInd=mk("Frame",tabHighlight,{
+			AnchorPoint=Vector2.new(1,.5),
+			Position=UDim2.new(1,-6,.5,0),
+			Size=UDim2.fromOffset(3,16),
+			BackgroundColor3=Color3.fromRGB(225,225,232),
+			BorderSizePixel=0,
+			ZIndex=6
+		})
+		round(tabInd,2)
+	end
+
+	local searchBox,searchClear
+	do
+		local searchBar=mk("Frame",menuGroup,{
+			Name="SearchBar",
+			Position=UDim2.fromOffset(14,14),
+			Size=UDim2.new(1,-136,0,30),
+			BackgroundColor3=Color3.fromRGB(15,15,18),
+			BorderSizePixel=0,
+			ZIndex=7
+		})
+		round(searchBar,11)
+		strokeOf(searchBar,Color3.fromRGB(34,34,39))
+
+		mk("ImageLabel",searchBar,{
+			AnchorPoint=Vector2.new(0,.5),
+			Position=UDim2.new(0,10,.5,0),
+			Size=UDim2.fromOffset(12,12),
+			BackgroundTransparency=1,
+			Image=K.SEARCH,
+			ImageColor3=Color3.fromRGB(122,122,130),
+			ScaleType=Enum.ScaleType.Fit,
+			ZIndex=8
+		})
+
+		searchBox=mk("TextBox",searchBar,{
+			Size=UDim2.new(1,-56,1,0),
+			Position=UDim2.fromOffset(28,0),
+			BackgroundTransparency=1,
+			BorderSizePixel=0,
+			Text="",
+			PlaceholderText="Search...",
+			PlaceholderColor3=Color3.fromRGB(102,102,110),
+			TextColor3=C.TXT,
+			TextSize=11,
+			Font=Enum.Font.GothamMedium,
+			TextXAlignment=Enum.TextXAlignment.Left,
+			ClearTextOnFocus=false,
+			ZIndex=8
+		})
+		bindText(searchBox,"Search...","PlaceholderText")
+
+		searchClear=mk("TextButton",searchBar,{
+			AnchorPoint=Vector2.new(1,.5),
+			Position=UDim2.new(1,-5,.5,0),
+			Size=UDim2.fromOffset(22,22),
+			BackgroundTransparency=1,
+			Text="×",
+			TextColor3=C.SUB,
+			TextSize=18,
+			Font=Enum.Font.GothamBold,
+			AutoButtonColor=false,
+			Visible=false,
+			ZIndex=8
+		})
+	end
+
+	mk("Frame",menuGroup,{
+		Size=UDim2.new(1,-136,0,1),
+		Position=UDim2.fromOffset(14,51),
+		BackgroundColor3=Color3.fromRGB(30,30,34),
+		BorderSizePixel=0,
+		ZIndex=5
+	})
+
+	local pagesHolder=mk("Frame",menuGroup,{
+		Name="Pages",
+		Size=UDim2.new(1,-136,1,-72),
+		Position=UDim2.fromOffset(14,58),
+		BackgroundTransparency=1,
+		ClipsDescendants=true,
+		ZIndex=4
+	})
+	ctx.pagesHolder=pagesHolder
+
+	local popupLayer=mk("Frame",ctx.gui,{
+		Name="PopupLayer",
+		Size=UDim2.fromScale(1,1),
+		BackgroundTransparency=1,
+		Visible=false,
+		ZIndex=40
+	})
+
+	local popupBackdrop=mk("TextButton",popupLayer,{
+		Size=UDim2.fromScale(1,1),
+		BackgroundColor3=Color3.new(0,0,0),
+		BackgroundTransparency=1,
+		BorderSizePixel=0,
+		Text="",
+		AutoButtonColor=false,
+		ZIndex=40
+	})
+	local popupBackCorner=round(popupBackdrop,0)
+
+	local popupCanvas=mk("CanvasGroup",popupLayer,{
+		Name="PopupCanvas",
+		AnchorPoint=Vector2.new(.5,.5),
+		Position=UDim2.fromScale(.5,.5),
+		Size=UDim2.fromOffset(244+K.PAD*2,250+K.PAD*2),
+		BackgroundTransparency=1,
+		GroupTransparency=1,
+		ZIndex=41
+	})
+
+	local popupCard=mk("Frame",popupCanvas,{
+		AnchorPoint=Vector2.new(.5,.5),
+		Position=UDim2.fromScale(.5,.5),
+		Size=UDim2.fromOffset(244,250),
+		BackgroundColor3=Color3.fromRGB(13,13,15),
+		BorderSizePixel=0,
+		Active=true,
+		ZIndex=42
+	})
+	round(popupCard,18)
+	addSoftGlow(popupCard,18,true)
+	ctx.popupCard=popupCard
+
+	local popupTitle=lbl(popupCard,"",UDim2.new(1,-46,0,28),UDim2.fromOffset(14,6),C.TXT,13,Enum.Font.GothamSemibold,nil,43)
+
+	local popupClose=mk("TextButton",popupCard,{
+		Size=UDim2.fromOffset(26,26),
+		Position=UDim2.new(1,-32,0,7),
+		BackgroundTransparency=1,
+		Text="×",
+		TextColor3=C.SUB,
+		TextSize=22,
+		Font=Enum.Font.GothamBold,
+		AutoButtonColor=false,
+		ZIndex=43
+	})
+
+	mk("Frame",popupCard,{
+		Size=UDim2.new(1,-24,0,1),
+		Position=UDim2.fromOffset(12,38),
+		BackgroundColor3=Color3.fromRGB(30,30,34),
+		BorderSizePixel=0,
+		ZIndex=43
+	})
+
+	local popupBody=mk("Frame",popupCard,{
+		Size=UDim2.new(1,-20,1,-58),
+		Position=UDim2.fromOffset(10,48),
+		BackgroundTransparency=1,
+		ZIndex=43
+	})
+
+	ctx.menuOpen,ctx.closing=false,false
+	local menuBusy,popupOpen,popupAnchored=false,false,false
+	local popupId=0
+	local menuTween,menuBgTween=nil,nil
+	local activeDrag=nil
+	local onPopupClose=nil
+	local lockedScrolls={}
+
+	local function unlockScrolls()
+		for sc,en in pairs(lockedScrolls) do
+			if sc.Parent then sc.ScrollingEnabled=en end
+		end
+		table.clear(lockedScrolls)
+	end
+
+	function ctx.lockScrolls(fromObj)
+		unlockScrolls()
+		local cur=fromObj
+		while cur do
+			if cur:IsA("ScrollingFrame") then
+				lockedScrolls[cur]=cur.ScrollingEnabled
+				cur.ScrollingEnabled=false
+			end
+			cur=cur.Parent
+		end
+	end
+
+	function ctx.stopDrag()
+		if not activeDrag then return end
+		local cb=activeDrag.onEnd
+		activeDrag=nil
+		unlockScrolls()
+		if cb then cb() end
+	end
+
+	function ctx.startDrag(input,onMove,onEnd)
+		if activeDrag then return false end
+		activeDrag={input=input,onMove=onMove,onEnd=onEnd,pos=input.Position,dirty=false}
+		return true
+	end
+
+	function ctx.isDragging()
+		return activeDrag~=nil
+	end
+
+	ctx.regConn(S.UIS.InputChanged:Connect(function(i)
+		if not activeDrag then return end
+		if activeDrag.input.UserInputType==Enum.UserInputType.Touch then
+			if i~=activeDrag.input then return end
+		elseif i.UserInputType~=Enum.UserInputType.MouseMovement then
+			return
+		end
+		activeDrag.pos=i.Position
+		activeDrag.dirty=true
+	end))
+
+	ctx.regConn(S.UIS.InputEnded:Connect(function(i)
+		if not activeDrag then return end
+		if i==activeDrag.input or (activeDrag.input.UserInputType==Enum.UserInputType.MouseButton1 and i.UserInputType==Enum.UserInputType.MouseButton1) then
+			ctx.stopDrag()
+		end
+	end))
+
+	ctx.regConn(S.UIS.WindowFocusReleased:Connect(ctx.stopDrag))
+
+	task.spawn(function()
+		for _=1,5 do
+			if not ctx.onion.Parent then return end
+			local ok,info=pcall(S.Market.GetProductInfo,S.Market,game.PlaceId)
+			if ok and info and type(info.Name)=="string" and info.Name:match("%S") and not info.Name:lower():match("^%s*ugc%s*$") then
+				gameLbl.Text=info.Name
+				return
+			end
+			task.wait(.4)
+		end
+		if gameLbl.Parent and gameLbl.Text=="..." then
+			gameLbl.Text="Place "..game.PlaceId
+		end
+	end)
+
+	task.spawn(function()
+		while timeLbl.Parent do
+			local s=math.floor(os.clock()-ctx.started)
+			timeLbl.Text=string.format("%02d:%02d:%02d",math.floor(s/3600),math.floor(s%3600/60),s%60)
+			task.wait(1)
+		end
+	end)
+
+	do
+		local frames,lastFps=0,os.clock()
+		ctx.regConn(S.RS.RenderStepped:Connect(function()
+			if activeDrag and activeDrag.dirty then
+				activeDrag.dirty=false
+				if activeDrag.onMove then activeDrag.onMove(activeDrag.pos) end
+			end
+			frames+=1
+			local now=os.clock()
+			if now-lastFps>=.4 then
+				fpsLbl.Text=math.floor(frames/(now-lastFps)+.5).." FPS"
+				frames,lastFps=0,now
+			end
+		end))
+	end
+
+	function ctx.bindDrag(target,onMove)
+		target.InputBegan:Connect(function(i)
+			if i.UserInputType~=Enum.UserInputType.MouseButton1 and i.UserInputType~=Enum.UserInputType.Touch then return end
+			if ctx.startDrag(i,function(pos)
+				if not target.Parent then ctx.stopDrag() return end
+				onMove(pos)
+			end) then
+				ctx.lockScrolls(target)
+				onMove(i.Position)
+			end
+		end)
+	end
+
+	local function menuCenter()
+		return UDim2.fromOffset(menuX+math.floor((menuW+K.PAD*2)*.5),menuY+math.floor((menuH+K.PAD*2)*.5))
+	end
+
+	local function syncPopupPos()
+		if not popupOpen or not popupAnchored then return end
+		local p=menuCenter()
+		popupBackdrop.Size=UDim2.fromOffset(menuW,menuH)
+		popupBackdrop.Position=p
+		popupCanvas.Position=p
+	end
+
+	local function applyMenuSize(w,h)
+		local vp=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(960,540)
+		local nw=math.clamp(math.floor(w+.5),K.MIN_W,math.min(K.MAX_W,math.max(K.MIN_W,vp.X-20)))
+		local nh=math.clamp(math.floor(h+.5),K.MIN_H,math.min(K.MAX_H,math.max(K.MIN_H,vp.Y-64)))
+		if nw==menuW and nh==menuH then return end
+		menuW,menuH=nw,nh
+		mainCanvas.Size=UDim2.fromOffset(menuW+K.PAD*2,menuH+K.PAD*2)
+		frame.Size=UDim2.fromOffset(menuW,menuH)
+		syncPopupPos()
+	end
+
+	do
+		local function setGripColor(c)
+			tw(grip1,.15,{BackgroundColor3=c},Enum.EasingStyle.Quad)
+			tw(grip2,.15,{BackgroundColor3=c},Enum.EasingStyle.Quad)
+		end
+		resizeHandle.MouseEnter:Connect(function() setGripColor(Color3.fromRGB(175,175,182)) end)
+		resizeHandle.MouseLeave:Connect(function() if not activeDrag then setGripColor(Color3.fromRGB(78,78,84)) end end)
+		resizeHandle.InputBegan:Connect(function(i)
+			if activeDrag then return end
+			if i.UserInputType~=Enum.UserInputType.MouseButton1 and i.UserInputType~=Enum.UserInputType.Touch then return end
+			local startMouse=i.Position
+			local startW,startH=menuW,menuH
+			setGripColor(Color3.fromRGB(220,220,226))
+			ctx.startDrag(i,function(pos)
+				local d=pos-startMouse
+				applyMenuSize(startW+d.X,startH+d.Y)
+			end,function()
+				setGripColor(Color3.fromRGB(78,78,84))
+			end)
+		end)
+	end
+
+	ctx.cfgReg["MenuSize"]={
+		get=function() return {w=menuW,h=menuH} end,
+		set=function(t)
+			if type(t)=="table" and tonumber(t.w) and tonumber(t.h) then
+				applyMenuSize(tonumber(t.w),tonumber(t.h))
+			end
+		end
+	}
+
+	function ctx.closePopup()
+		if not popupOpen then return end
+		popupId+=1
+		local id=popupId
+		popupOpen=false
+		popupAnchored=false
+		ctx.stopDrag()
+		local cb=onPopupClose
+		onPopupClose=nil
+		if cb then cb() end
+		ctx.clearConns(ctx.popupConns)
+		ctx.cancelTweens(ctx.popupTweens)
+		tw(popupBackdrop,.18,{BackgroundTransparency=1},Enum.EasingStyle.Quad,Enum.EasingDirection.In,ctx.popupTweens)
+		tw(popupCanvas,.18,{GroupTransparency=1},Enum.EasingStyle.Quad,Enum.EasingDirection.In,ctx.popupTweens).Completed:Connect(function()
+			if id==popupId and not popupOpen and popupLayer.Parent then
+				popupLayer.Visible=false
+				local rl=popupCard:FindFirstChild("RenameLayer")
+				if rl then rl:Destroy() end
+				for _,c in ipairs(popupBody:GetChildren()) do c:Destroy() end
+			end
+		end)
+	end
+
+	function ctx.openPopup(title,w,h,build,anchored,onClose)
+		popupId+=1
+		ctx.stopDrag()
+		if onPopupClose then
+			local prevCb=onPopupClose
+			onPopupClose=nil
+			prevCb()
+		end
+		ctx.clearConns(ctx.popupConns)
+		ctx.cancelTweens(ctx.popupTweens)
+		local oldRl=popupCard:FindFirstChild("RenameLayer")
+		if oldRl then oldRl:Destroy() end
+		for _,c in ipairs(popupBody:GetChildren()) do c:Destroy() end
+		popupAnchored=anchored==true
+		onPopupClose=onClose
+		popupTitle.Text=tr(title)
+		local pw,ph=w or 244,h or 250
+		popupCanvas.Size=UDim2.fromOffset(pw+K.PAD*2,ph+K.PAD*2)
+		popupCard.Size=UDim2.fromOffset(pw,ph)
+		if popupAnchored then
+			local p=menuCenter()
+			popupBackdrop.AnchorPoint=Vector2.new(.5,.5)
+			popupBackdrop.Size=UDim2.fromOffset(menuW,menuH)
+			popupBackdrop.Position=p
+			popupBackCorner.CornerRadius=UDim.new(0,25)
+			popupCanvas.Position=p
+		else
+			popupBackdrop.AnchorPoint=Vector2.new(0,0)
+			popupBackdrop.Size=UDim2.fromScale(1,1)
+			popupBackdrop.Position=UDim2.new()
+			popupBackCorner.CornerRadius=UDim.new(0,0)
+			popupCanvas.Position=UDim2.fromScale(.5,.5)
+		end
+		popupBackdrop.BackgroundTransparency=1
+		popupCanvas.GroupTransparency=1
+		popupLayer.Visible=true
+		popupOpen=true
+		build(popupBody)
+		tw(popupBackdrop,.22,{BackgroundTransparency=popupAnchored and .42 or .35},Enum.EasingStyle.Quad,Enum.EasingDirection.Out,ctx.popupTweens)
+		tw(popupCanvas,.22,{GroupTransparency=0},Enum.EasingStyle.Quad,Enum.EasingDirection.Out,ctx.popupTweens)
+	end
+
+	popupBackdrop.Activated:Connect(ctx.closePopup)
+	popupClose.Activated:Connect(ctx.closePopup)
+	popupClose.MouseEnter:Connect(function() tw(popupClose,.16,{TextColor3=C.TXT},Enum.EasingStyle.Quad) end)
+	popupClose.MouseLeave:Connect(function() tw(popupClose,.16,{TextColor3=C.SUB},Enum.EasingStyle.Quad) end)
+
+	local tabs,tabOrder,tabSeq={}, {}, 0
+	local pageTweens,hlTween={},nil
+	local settingsTab=nil
+	ctx.tabs=tabs
+	ctx.activeTab=nil
+
+	local function layoutTabs()
+		for i,t in ipairs(tabOrder) do
+			t.order=i
+			t.btn.Position=UDim2.fromOffset(0,(i-1)*38)
+		end
+		if ctx.activeTab and tabs[ctx.activeTab] then
+			tabHighlight.Position=UDim2.fromOffset(0,(tabs[ctx.activeTab].order-1)*38)
+		end
+	end
+
+	function ctx.selectTab(name)
+		local key=rawKey(name)
+		if not tabs[key] then return end
+		if searchBox.Text~="" then searchBox.Text="" end
+		if ctx.activeTab==key then return end
+		ctx.closePopup()
+		tabSeq+=1
+		local seq=tabSeq
+		local prev=ctx.activeTab and tabs[ctx.activeTab]
+		local nxt=tabs[key]
+		ctx.activeTab=key
+
+		for k,t in pairs(pageTweens) do
+			t:Cancel()
+			pageTweens[k]=nil
+		end
+		if hlTween then hlTween:Cancel() hlTween=nil end
+
+		for k,t in pairs(tabs) do
+			local on=k==key
+			tw(t.btn,.2,{TextColor3=on and Color3.fromRGB(236,236,242) or Color3.fromRGB(122,122,130)},Enum.EasingStyle.Quad)
+			if k~=key and (not prev or k~=prev.key) then
+				t.page.Visible=false
+				t.page.Position=UDim2.fromScale(0,0)
+			end
+		end
+
+		local targetPos=UDim2.fromOffset(0,(nxt.order-1)*38)
+		if not prev then
+			tabHighlight.Position=targetPos
+			nxt.page.Position=UDim2.fromScale(0,0)
+			nxt.page.Visible=true
+			return
+		end
+
+		hlTween=tw(tabHighlight,.26,{Position=targetPos})
+
+		local dir=nxt.order>prev.order and 1 or -1
+		prev.page.Position=UDim2.fromScale(0,0)
+		prev.page.Visible=true
+		nxt.page.Position=UDim2.fromScale(0,dir*1.04)
+		nxt.page.Visible=true
+
+		pageTweens["prev"]=tw(prev.page,.26,{Position=UDim2.fromScale(0,-dir*1.04)})
+		local nt=tw(nxt.page,.26,{Position=UDim2.fromScale(0,0)})
+		pageTweens[nxt.key]=nt
+		nt.Completed:Connect(function()
+			if seq==tabSeq and prev.page~=nxt.page and prev.page.Parent then
+				prev.page.Visible=false
+				prev.page.Position=UDim2.fromScale(0,0)
+			end
+		end)
+	end
+
+	function ctx.createTab(name,isSettings)
+		local key=rawKey(name)
+		local btn=mk("TextButton",sidebar,{
+			Size=UDim2.new(1,0,0,32),
+			BackgroundTransparency=1,
+			BorderSizePixel=0,
+			Text=tr(name),
+			TextColor3=Color3.fromRGB(122,122,130),
+			TextSize=12,
+			Font=Enum.Font.GothamMedium,
+			AutoButtonColor=false,
+			ZIndex=6
+		})
+		bindText(btn,name)
+
+		local page=mk("Frame",pagesHolder,{
+			Name=key,
+			Size=UDim2.fromScale(1,1),
+			BackgroundTransparency=1,
+			Visible=false,
+			ZIndex=5
+		})
+		btn.MouseEnter:Connect(function() if ctx.activeTab~=key then tw(btn,.15,{TextColor3=Color3.fromRGB(196,196,204)},Enum.EasingStyle.Quad) end end)
+		btn.MouseLeave:Connect(function() if ctx.activeTab~=key then tw(btn,.15,{TextColor3=Color3.fromRGB(122,122,130)},Enum.EasingStyle.Quad) end end)
+		btn.Activated:Connect(function() ctx.selectTab(key) end)
+
+		local t={key=key,label=name,order=1,btn=btn,page=page}
+		tabs[key]=t
+		if isSettings then
+			settingsTab=t
+			table.insert(tabOrder,t)
+		elseif settingsTab then
+			table.insert(tabOrder,#tabOrder,t)
+		else
+			table.insert(tabOrder,t)
+		end
+		layoutTabs()
+		return page
+	end
+
+	function ctx.createColumns(page,noReg)
+		local tabObj=tabs[page.Name]
+		local tabLabel=tabObj and tabObj.label or page.Name
+		local function makeCol(pos)
+			local sc=mk("ScrollingFrame",page,{
+				Size=UDim2.new(.5,-4,1,0),
+				Position=pos,
+				BackgroundTransparency=1,
+				BorderSizePixel=0,
+				ScrollBarThickness=0,
+				AutomaticCanvasSize=Enum.AutomaticSize.Y,
+				CanvasSize=UDim2.new(),
+				ScrollingDirection=Enum.ScrollingDirection.Y,
+				ElasticBehavior=Enum.ElasticBehavior.WhenScrollable,
+				ZIndex=5
+			})
+			mk("UIPadding",sc,{PaddingTop=UDim.new(0,1),PaddingBottom=UDim.new(0,4),PaddingLeft=UDim.new(0,1),PaddingRight=UDim.new(0,1)})
+			mk("UIListLayout",sc,{Padding=UDim.new(0,8),SortOrder=Enum.SortOrder.LayoutOrder})
+			addScrollFade(sc,Color3.new(0,0,0),12,13)
+			return sc
+		end
+
+		local left,right=makeCol(UDim2.fromOffset(0,0)),makeCol(UDim2.new(.5,4,0,0))
+
+		local function addSection(col,title,rawTitle)
+			local open=true
+			local hdrH=28
+			local secName=title or "Section"
+			local box=mk("Frame",col,{
+				Size=UDim2.new(1,0,0,hdrH+16),
+				BackgroundColor3=Color3.fromRGB(11,11,13),
+				BorderSizePixel=0,
+				ClipsDescendants=true,
+				ZIndex=5
+			})
+			round(box,16)
+			strokeOf(box,Color3.fromRGB(30,30,35))
+
+			local hdr=mk("TextButton",box,{
+				Size=UDim2.new(1,0,0,hdrH),
+				BackgroundTransparency=1,
+				BorderSizePixel=0,
+				Text="",
+				AutoButtonColor=false,
+				ZIndex=6
+			})
+			local titleL=lbl(hdr,rawTitle and tostring(secName) or tr(secName),UDim2.new(1,-34,0,18),UDim2.fromOffset(10,5),C.SUB,11,Enum.Font.GothamSemibold,nil,7)
+			if not rawTitle then bindText(titleL,secName) end
+			local arrow=lbl(hdr,"›",UDim2.fromOffset(18,18),UDim2.new(1,-24,0,5),C.SUB,16,Enum.Font.GothamBold,Enum.TextXAlignment.Center,7)
+			arrow.Rotation=90
+
+			local line=mk("Frame",box,{
+				Size=UDim2.new(1,-20,0,1),
+				Position=UDim2.fromOffset(10,hdrH-1),
+				BackgroundColor3=Color3.fromRGB(26,26,30),
+				BorderSizePixel=0,
+				ZIndex=6
+			})
+
+			local body=mk("Frame",box,{
+				Size=UDim2.new(1,0,0,16),
+				Position=UDim2.fromOffset(0,hdrH),
+				BackgroundTransparency=1,
+				ZIndex=6
+			})
+			mk("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,8),PaddingLeft=UDim.new(0,8),PaddingRight=UDim.new(0,8)})
+			local list=mk("UIListLayout",body,{Padding=UDim.new(0,K.EL_PAD),SortOrder=Enum.SortOrder.LayoutOrder})
+
+			local boxTween=nil
+			local function refresh(anim)
+				local contentH=list.AbsoluteContentSize.Y+16
+				body.Size=UDim2.new(1,0,0,contentH)
+				local targetSize=UDim2.new(1,0,0,open and (hdrH+contentH) or hdrH)
+				if boxTween then boxTween:Cancel() boxTween=nil end
+				if anim then
+					boxTween=tw(box,.24,{Size=targetSize})
+					tw(arrow,.2,{Rotation=open and 90 or 0},Enum.EasingStyle.Quad)
+					tw(line,.18,{BackgroundTransparency=open and 0 or 1},Enum.EasingStyle.Quad)
+				else
+					box.Size=targetSize
+					arrow.Rotation=open and 90 or 0
+					line.BackgroundTransparency=open and 0 or 1
+				end
+			end
+
+			hdr.Activated:Connect(function()
+				open=not open
+				refresh(true)
+			end)
+
+			list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+				if open then refresh(false) end
+			end)
+			task.defer(refresh,false)
+
+			if not noReg then
+				ctx.secMeta[body]={tab=tabLabel,sec=secName}
+			end
+			return body
+		end
+
+		return left,right,addSection
+	end
+
+	local applySearch
+	do
+		local searchPage=mk("Frame",pagesHolder,{
+			Name="SearchPage",
+			Size=UDim2.fromScale(1,1),
+			BackgroundTransparency=1,
+			Visible=false,
+			ZIndex=7
+		})
+		local searchLeft,searchRight,searchSec=ctx.createColumns(searchPage,true)
+		local searchEmpty=lbl(searchPage,":(",UDim2.fromScale(1,1),UDim2.new(),C.SUB,42,Enum.Font.GothamBold,Enum.TextXAlignment.Center,8)
+		searchEmpty.Visible=false
+
+		local function clearSearchCols()
+			for _,col in ipairs({searchLeft,searchRight}) do
+				for _,c in ipairs(col:GetChildren()) do
+					if c:IsA("Frame") then c:Destroy() end
+				end
+				col.CanvasPosition=Vector2.new(0,0)
+			end
+		end
+
+		local function restoreSearch()
+			for _,it in ipairs(ctx.movedItems) do
+				if it.obj.Parent and it.body.Parent then
+					it.obj.LayoutOrder=it.order
+					it.obj.Parent=it.body
+				end
+			end
+			table.clear(ctx.movedItems)
+			clearSearchCols()
+		end
+
+		applySearch=function()
+			restoreSearch()
+			local raw=searchBox.Text:gsub("^%s+",""):gsub("%s+$","")
+			searchClear.Visible=raw~=""
+			if raw=="" then
+				searchPage.Visible=false
+				searchEmpty.Visible=false
+				if ctx.activeTab and tabs[ctx.activeTab] then
+					tabs[ctx.activeTab].page.Visible=true
+					tabs[ctx.activeTab].page.Position=UDim2.fromScale(0,0)
+				end
+				return
+			end
+
+			ctx.closePopup()
+			local q=lowerU(raw)
+			for k,t in pairs(pageTweens) do
+				t:Cancel()
+				pageTweens[k]=nil
+			end
+			for _,t in pairs(tabs) do
+				t.page.Visible=false
+				t.page.Position=UDim2.fromScale(0,0)
+			end
+
+			local groups,groupOrder={},{}
+			for _,it in ipairs(ctx.searchReg) do
+				if matchQuery(it.name,q) or matchQuery(it.sec,q) or matchQuery(it.tab,q) then
+					local key=tr(it.tab).." · "..tr(it.sec)
+					if not groups[key] then
+						groups[key]={}
+						table.insert(groupOrder,key)
+					end
+					table.insert(groups[key],it)
+				end
+			end
+
+			for idx,key in ipairs(groupOrder) do
+				local col=(idx%2==1) and searchLeft or searchRight
+				local body=searchSec(col,key,true)
+				for _,it in ipairs(groups[key]) do
+					it.obj.Parent=body
+					table.insert(ctx.movedItems,it)
+				end
+			end
+
+			searchEmpty.Visible=#groupOrder==0
+			searchPage.Visible=true
+		end
+
+		searchBox:GetPropertyChangedSignal("Text"):Connect(applySearch)
+		searchClear.MouseEnter:Connect(function() tw(searchClear,.15,{TextColor3=C.TXT},Enum.EasingStyle.Quad) end)
+		searchClear.MouseLeave:Connect(function() tw(searchClear,.15,{TextColor3=C.SUB},Enum.EasingStyle.Quad) end)
+		searchClear.Activated:Connect(function()
+			searchBox.Text=""
+			searchBox:ReleaseFocus()
+		end)
+	end
+
+	function ctx.refreshLang()
+		for _,fn in ipairs(ctx.i18n) do fn() end
+		ctx.refreshAllBinds()
+		if searchBox.Text:gsub("^%s+",""):gsub("%s+$","")~="" then
+			applySearch()
+		end
+	end
+
+	do
+		local function isVisibleUnder(obj,stopAt)
+			local cur=obj
+			while cur and cur~=stopAt do
+				if cur:IsA("GuiObject") and not cur.Visible then return false end
+				cur=cur.Parent
+			end
+			return true
+		end
+
+		local function hitScrollable(pos)
+			local p=pagesHolder.AbsolutePosition
+			local s=pagesHolder.AbsoluteSize
+			if pos.X<p.X or pos.X>p.X+s.X or pos.Y<p.Y or pos.Y>p.Y+s.Y then return false end
+			for _,sc in ipairs(pagesHolder:GetDescendants()) do
+				if sc:IsA("ScrollingFrame") and isVisibleUnder(sc,pagesHolder) then
+					local sp,ss=sc.AbsolutePosition,sc.AbsoluteSize
+					if pos.X>=sp.X and pos.X<=sp.X+ss.X and pos.Y>=sp.Y and pos.Y<=sp.Y+ss.Y then
+						if sc.AbsoluteCanvasSize.Y>ss.Y+2 then return true end
+					end
+				end
+			end
+			return false
+		end
+
+		local function hitResize(pos)
+			local p,s=resizeHandle.AbsolutePosition,resizeHandle.AbsoluteSize
+			return pos.X>=p.X and pos.X<=p.X+s.X and pos.Y>=p.Y and pos.Y<=p.Y+s.Y
+		end
+
+		frame.InputBegan:Connect(function(i)
+			if activeDrag then return end
+			if i.UserInputType~=Enum.UserInputType.MouseButton1 and i.UserInputType~=Enum.UserInputType.Touch then return end
+			if hitResize(i.Position) or ctx.hitBindBtn(i.Position) or hitScrollable(i.Position) then return end
+			local startMouse=i.Position
+			local startX,startY=menuX,menuY
+			ctx.startDrag(i,function(pos)
+				local d=pos-startMouse
+				local nx=math.floor(startX+d.X+.5)
+				local ny=math.floor(startY+d.Y+.5)
+				if nx==menuX and ny==menuY then return end
+				menuX,menuY=nx,ny
+				mainCanvas.Position=UDim2.fromOffset(menuX,menuY)
+				syncPopupPos()
+			end)
+		end)
+	end
+
+	close.MouseEnter:Connect(function() tw(close,.16,{TextColor3=C.TXT},Enum.EasingStyle.Quad) end)
+	close.MouseLeave:Connect(function() tw(close,.16,{TextColor3=C.SUB},Enum.EasingStyle.Quad) end)
+
+	function ctx.setMenuVisible(show)
+		if ctx.closing or menuBusy or ctx.menuOpen==show then return end
+		menuBusy=true
+		ctx.menuOpen=show
+		if menuTween then menuTween:Cancel() menuTween=nil end
+		if menuBgTween then menuBgTween:Cancel() menuBgTween=nil end
+		if not show then
+			ctx.stopDrag()
+			ctx.closePopup()
+			searchBox:ReleaseFocus()
+			menuBgTween=tw(menuBackdrop,.18,{BackgroundTransparency=1},Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+			menuTween=tw(mainCanvas,.18,{GroupTransparency=1},Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+			menuTween.Completed:Wait()
+			if ctx.onion.Parent and not ctx.menuOpen then
+				mainCanvas.Visible=false
+				menuBackdrop.Visible=false
+			end
+		else
+			menuBackdrop.BackgroundTransparency=1
+			menuBackdrop.Visible=true
+			mainCanvas.GroupTransparency=1
+			mainCanvas.Visible=true
+			menuBgTween=tw(menuBackdrop,.22,{BackgroundTransparency=.42},Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+			menuTween=tw(mainCanvas,.22,{GroupTransparency=0},Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+			menuTween.Completed:Wait()
+		end
+		menuBusy=false
+	end
+
+	topBar.Activated:Connect(function()
+		if ctx.closing or menuBusy then return end
+		ctx.setMenuVisible(not ctx.menuOpen)
+	end)
+
+	function ctx.unloadMenu()
+		if ctx.closing or not ctx.onion.Parent then return end
+		ctx.closing,menuBusy,ctx.menuOpen=true,true,false
+		ctx.bindsCfg.editing=false
+		ctx.stopDrag()
+		ctx.cancelListening()
+		if menuTween then menuTween:Cancel() end
+		if menuBgTween then menuBgTween:Cancel() end
+		ctx.closePopup()
+		searchBox:ReleaseFocus()
+		ctx.clearConns(ctx.conns)
+
+		tw(menuBackdrop,.18,{BackgroundTransparency=1},Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+		tw(topBar,.18,{BackgroundTransparency=1},Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+		fadeOutTree(topBar,.18)
+		fadeOutTree(ctx.bindHolder,.18)
+		tw(mainCanvas,.18,{GroupTransparency=1},Enum.EasingStyle.Quad,Enum.EasingDirection.In).Completed:Wait()
+
+		if _G.notify==ctx.notify then _G.notify=nil end
+		if ctx.onion.Parent then ctx.onion:Destroy() end
+	end
+
+	close.Activated:Connect(ctx.unloadMenu)
+end
