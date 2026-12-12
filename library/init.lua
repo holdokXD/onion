@@ -1,4 +1,4 @@
-local BASE="https://raw.githubusercontent.com/holdokXD/roblox/main/library/"
+local BASE="https://raw.githubusercontent.com/holdokXD/onion/main/library/"
 
 local FILES={
 	"core/utils.lua",
@@ -122,6 +122,10 @@ function Onion:CreateWindow(opts)
 
 	function Win:Unload()
 		ctx.unloadMenu()
+	end
+
+	function Win:SetConfigFolder(path)
+		ctx.configs.setDir(path)
 	end
 
 	function Win:SaveConfig(name)
