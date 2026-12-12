@@ -1,4 +1,4 @@
-local BASE="https://raw.githubusercontent.com/holdokXD/onion/main/library/"
+local BASE="https://raw.githubusercontent.com/holdokXD/onion/refs/heads/main/library/"
 
 local FILES={
 	"core/utils.lua",
@@ -19,15 +19,39 @@ local FILES={
 	"core/api.lua"
 }
 
+local reqFn=type(request)=="function" and request or (type(http_request)=="function" and http_request) or (syn and syn.request)
+local bust="?v="..tostring(os.time())
+
+local function fetchFile(url)
+	local ok,res=pcall(function() return game:HttpGet(url) end)
+	if ok and type(res)=="string" and #res>0 and not res:match("^404:") then
+		return res
+	end
+	if reqFn then
+		local ok2,r=pcall(reqFn,{Url=url,Method="GET"})
+		if ok2 and type(r)=="table" and r.StatusCode==200 and type(r.Body)=="string" and #r.Body>0 then
+			return r.Body
+		end
+		return nil,ok2 and ("HTTP "..tostring(r and r.StatusCode)) or tostring(r)
+	end
+	return nil,tostring(res)
+end
+
 local mods={}
 local left=#FILES
 local done=Instance.new("BindableEvent")
 
-for _,path in ipairs(FILES) do
+for idx,path in ipairs(FILES) do
 	task.spawn(function()
-		local ok,src=pcall(function() return game:HttpGet(BASE..path) end)
-		if ok and type(src)=="string" and #src>0 then
-			local fn,err=loadstring(src,path)
+		task.wait((idx-1)*.03)
+		local url=BASE..path..bust
+		local src,err=fetchFile(url)
+		if not src then
+			task.wait(.25)
+			src,err=fetchFile(url)
+		end
+		if src then
+			local fn,synErr=loadstring(src,path)
 			if fn then
 				local ok2,mod=pcall(fn)
 				if ok2 and type(mod)=="function" then
@@ -36,10 +60,10 @@ for _,path in ipairs(FILES) do
 					warn("[Onion] init error in "..path..": "..tostring(mod))
 				end
 			else
-				warn("[Onion] syntax error in "..path..": "..tostring(err))
+				warn("[Onion] syntax error in "..path..": "..tostring(synErr))
 			end
 		else
-			warn("[Onion] failed to fetch "..path)
+			warn("[Onion] failed to fetch "..path.." ("..tostring(err)..")")
 		end
 		left-=1
 		if left==0 then done:Fire() end
