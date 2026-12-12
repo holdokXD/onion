@@ -29,11 +29,12 @@ return function(ctx)
 	ctx.bindReg,ctx.bindState,ctx.bindBtns={},{},{}
 
 	local o=ctx.opts
-	local cfgDir=o.Folder or "onion_cfg"
+	local baseDir=(o.Folder or "onion_cfg"):gsub("\\","/"):gsub("/+$","")
+	local cfgDir=(o.ConfigFolder or baseDir):gsub("\\","/"):gsub("/+$","")
 	local K={
 		TITLE=o.Title or "t.me/onion347",
 		CFG_DIR=cfgDir,
-		ASSET_DIR=cfgDir.."/_assets",
+		ASSET_DIR=baseDir.."/_assets",
 		AUTO_FILE=cfgDir.."/_autoload.txt",
 		API=o.ApiUrl~=nil and o.ApiUrl or "https://onionbot.onrender.com",
 		API_KEY=o.ApiKey or "onion_secret_key",
@@ -58,6 +59,18 @@ return function(ctx)
 	ctx.isCreator=K.CREATORS[player.Name]==true
 	ctx.hasFS=type(writefile)=="function" and type(readfile)=="function" and type(isfile)=="function" and type(listfiles)=="function" and type(isfolder)=="function" and type(makefolder)=="function"
 	ctx.getAsset=type(getcustomasset)=="function" and getcustomasset or (type(getsynasset)=="function" and getsynasset)
+
+	function ctx.ensureFolder(path)
+		if not ctx.hasFS or type(path)~="string" or path=="" then return end
+		local clean=path:gsub("\\","/"):gsub("/+$","")
+		local cur=""
+		for part in clean:gmatch("[^/]+") do
+			cur=cur=="" and part or (cur.."/"..part)
+			if not isfolder(cur) then
+				pcall(makefolder,cur)
+			end
+		end
+	end
 
 	local C={
 		BG=Color3.fromRGB(19,19,22),
@@ -252,8 +265,7 @@ return function(ctx)
 		end
 		if not (ctx.hasFS and ctx.getAsset and src:match("^https?://")) then return end
 		task.spawn(function()
-			if not isfolder(K.CFG_DIR) then pcall(makefolder,K.CFG_DIR) end
-			if not isfolder(K.ASSET_DIR) then pcall(makefolder,K.ASSET_DIR) end
+			ctx.ensureFolder(K.ASSET_DIR)
 			local safe=(fileKey or "img"):gsub("[^%w_%-]","")
 			local ext=src:match("%.(%a+)$") or "png"
 			local path=K.ASSET_DIR.."/"..safe.."."..ext
