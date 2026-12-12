@@ -4,7 +4,7 @@ return function(ctx)
 
 	local function list()
 		if not ctx.hasFS then return {} end
-		if not isfolder(K.CFG_DIR) then makefolder(K.CFG_DIR) end
+		ctx.ensureFolder(K.CFG_DIR)
 		local out={}
 		for _,f in ipairs(listfiles(K.CFG_DIR)) do
 			local n=f:match("([^/\\]+)%.json$")
@@ -31,7 +31,10 @@ return function(ctx)
 			if ctx.cfgReg[k] then pcall(ctx.cfgReg[k].set,v) end
 		end
 		ctx.loadingCfg=false
-		if autoOn then writefile(K.AUTO_FILE,n) end
+		if autoOn then
+			ctx.ensureFolder(K.CFG_DIR)
+			writefile(K.AUTO_FILE,n)
+		end
 		ctx.notify(tr("Config loaded: ")..n,2)
 		return true
 	end
@@ -40,7 +43,7 @@ return function(ctx)
 		if not ctx.hasFS then ctx.notify("FS not supported",2) return false end
 		local n=clean(name)
 		if n=="" then ctx.notify("Enter config name",2) return false end
-		if not isfolder(K.CFG_DIR) then makefolder(K.CFG_DIR) end
+		ctx.ensureFolder(K.CFG_DIR)
 		local data={}
 		for k,v in pairs(ctx.cfgReg) do data[k]=v.get() end
 		writefile(K.CFG_DIR.."/"..n..".json",HS:JSONEncode(data))
@@ -69,7 +72,7 @@ return function(ctx)
 			ctx.notify("FS not supported",2)
 			return false
 		end
-		if not isfolder(K.CFG_DIR) then makefolder(K.CFG_DIR) end
+		ctx.ensureFolder(K.CFG_DIR)
 		if enabled then
 			local n=clean(name)
 			if n=="" or not isfile(K.CFG_DIR.."/"..n..".json") then
@@ -95,6 +98,15 @@ return function(ctx)
 		return nil
 	end
 
+	local function setDir(path)
+		if type(path)~="string" then return end
+		local dir=path:gsub("\\","/"):gsub("/+$","")
+		if dir=="" then return end
+		K.CFG_DIR=dir
+		K.AUTO_FILE=dir.."/_autoload.txt"
+		if ctx.onConfigDirChanged then ctx.onConfigDirChanged(dir) end
+	end
+
 	local function runAuto()
 		local n=getAutoName()
 		if n then
@@ -110,6 +122,7 @@ return function(ctx)
 		save=saveCfg,
 		delete=deleteCfg,
 		setAuto=setAuto,
+		setDir=setDir,
 		getAutoName=getAutoName,
 		runAuto=runAuto
 	}
