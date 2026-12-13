@@ -1,27 +1,49 @@
 return function(ctx)
-	function ctx.buildSettingsTab()
-		local settingsPage=ctx.createTab("Settings",true)
+	function ctx.buildSettingsTab(s)
+		if ctx.settingsBuilt then return end
+		ctx.settingsBuilt=true
+		s=type(s)=="table" and s or {}
+
+		local tabName=s.Name or "Settings"
+		local settingsPage=ctx.createTab(tabName,true)
+		ctx.settingsTabKey=ctx.rawKey(tabName)
 		local sLeft,sRight,sSec=ctx.createColumns(settingsPage)
 		local tr=ctx.tr
+
+		if s.Language then
+			ctx.lang=s.Language
+		end
+
+		local defNotify=s.NotifyPosition or ctx.notifyPos or "Center"
+		ctx.notifyPos=defNotify
+		ctx.notifyList.HorizontalAlignment=ctx.notifyAligns[defNotify] or Enum.HorizontalAlignment.Center
+
+		local defTopBar=type(s.TopBarItems)=="table" and s.TopBarItems or {"Game","Time","FPS"}
+		local function applyTopBar(list)
+			local on={}
+			for _,k in ipairs(list) do on[k]=true end
+			for k,v in pairs(ctx.topItems) do v.wrap.Visible=on[k]==true end
+		end
+		applyTopBar(defTopBar)
+
+		local defBinds=s.EnableBinds==true
+		ctx.bindsCfg.enabled=defBinds
+		ctx.refreshAllBinds()
 
 		local secInterface=ctx.attachElements(sSec(sLeft,"Interface"))
 		secInterface:AddDropdown("Language",{"English","Русский"},ctx.lang,false,function(v)
 			ctx.lang=v
 			ctx.refreshLang()
 		end)
-		secInterface:AddDropdown("Notify Position",{"Bottom Left","Bottom Right","Center"},"Center",false,function(v)
+		secInterface:AddDropdown("Notify Position",{"Bottom Left","Bottom Right","Center"},defNotify,false,function(v)
 			ctx.notifyPos=v
 			ctx.notifyList.HorizontalAlignment=ctx.notifyAligns[v] or Enum.HorizontalAlignment.Center
 			ctx.notify(tr("Notify: ")..tr(v),2)
 		end)
-		secInterface:AddDropdown("Top Bar Items",{"Nick","Game","Time","FPS"},{"Game","Time","FPS"},true,function(list)
-			local on={}
-			for _,k in ipairs(list) do on[k]=true end
-			for k,v in pairs(ctx.topItems) do v.wrap.Visible=on[k]==true end
-		end)
+		secInterface:AddDropdown("Top Bar Items",{"Nick","Game","Time","FPS"},defTopBar,true,applyTopBar)
 
 		local secBinds=ctx.attachElements(sSec(sLeft,"Binds"))
-		local enableBindsTgl=secBinds:AddToggle("Enable Binds",false,function(v)
+		local enableBindsTgl=secBinds:AddToggle("Enable Binds",defBinds,function(v)
 			ctx.bindsCfg.enabled=v
 			ctx.refreshAllBinds()
 		end,{Flag="Enable Binds"})
@@ -84,5 +106,7 @@ return function(ctx)
 				cfgInput:Set("")
 			end
 		end)
+
+		ctx.refreshLang()
 	end
 end
