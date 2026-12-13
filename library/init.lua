@@ -104,7 +104,7 @@ function Onion:CreateWindow(opts)
 	end
 
 	if ctx.opts.InfoTab~=false and ctx.buildInfoTab then
-		ctx.buildInfoTab()
+		ctx.buildInfoTab(ctx.opts.Info)
 	end
 	if ctx.opts.SettingsTab~=false and ctx.buildSettingsTab then
 		ctx.buildSettingsTab(ctx.opts.Settings)
@@ -132,14 +132,24 @@ function Onion:CreateWindow(opts)
 		return tabApi
 	end
 
+	function Win:AddInfoTab(iOpts)
+		if ctx.buildInfoTab then
+			ctx.buildInfoTab(iOpts)
+		end
+	end
+
 	function Win:AddSettingsTab(sOpts)
 		if ctx.buildSettingsTab then
 			ctx.buildSettingsTab(sOpts)
 		end
 	end
 
-	function Win:SelectTab(name)
-		ctx.selectTab(ctx.rawKey(name))
+	function Win:SelectTab(val)
+		if type(val)=="number" then
+			ctx.selectTabByIndex(val)
+		else
+			ctx.selectTab(val)
+		end
 	end
 
 	function Win:Notify(msg,dur)
@@ -172,8 +182,21 @@ function Onion:CreateWindow(opts)
 
 	task.defer(function()
 		if not ctx.activeTab then
-			local target=firstUserTab or (ctx.tabs["Info"] and "Info") or (ctx.settingsTabKey and ctx.tabs[ctx.settingsTabKey] and ctx.settingsTabKey)
-			if target then ctx.selectTab(target) end
+			local defTab=ctx.opts.DefaultTab
+			if defTab~=nil then
+				if type(defTab)=="number" then
+					ctx.selectTabByIndex(defTab)
+				else
+					ctx.selectTab(defTab)
+				end
+			else
+				local target=firstUserTab or (ctx.infoTabKey and ctx.tabs[ctx.infoTabKey] and ctx.infoTabKey) or (ctx.settingsTabKey and ctx.tabs[ctx.settingsTabKey] and ctx.settingsTabKey)
+				if target then
+					ctx.selectTab(target)
+				else
+					ctx.showEmptyPage()
+				end
+			end
 		end
 		if ctx.configs and ctx.configs.runAuto then
 			ctx.configs.runAuto()
