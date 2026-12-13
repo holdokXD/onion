@@ -107,7 +107,7 @@ function Onion:CreateWindow(opts)
 		ctx.buildInfoTab()
 	end
 	if ctx.opts.SettingsTab~=false and ctx.buildSettingsTab then
-		ctx.buildSettingsTab()
+		ctx.buildSettingsTab(ctx.opts.Settings)
 	end
 	if ctx.startApi then
 		ctx.startApi()
@@ -130,6 +130,12 @@ function Onion:CreateWindow(opts)
 			return ctx.attachElements(body)
 		end
 		return tabApi
+	end
+
+	function Win:AddSettingsTab(sOpts)
+		if ctx.buildSettingsTab then
+			ctx.buildSettingsTab(sOpts)
+		end
 	end
 
 	function Win:SelectTab(name)
@@ -166,7 +172,7 @@ function Onion:CreateWindow(opts)
 
 	task.defer(function()
 		if not ctx.activeTab then
-			local target=firstUserTab or (ctx.tabs["Info"] and "Info") or (ctx.tabs["Settings"] and "Settings")
+			local target=firstUserTab or (ctx.tabs["Info"] and "Info") or (ctx.settingsTabKey and ctx.tabs[ctx.settingsTabKey] and ctx.settingsTabKey)
 			if target then ctx.selectTab(target) end
 		end
 		if ctx.configs and ctx.configs.runAuto then
