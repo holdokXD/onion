@@ -783,6 +783,28 @@ return function(ctx)
 
 		local left,right=makeCol(UDim2.fromOffset(0,0)),makeCol(UDim2.new(.5,4,0,0))
 
+		local emptyLbl=not noReg and lbl(page,":(",UDim2.fromScale(1,1),UDim2.new(),C.SUB,42,Enum.Font.GothamBold,Enum.TextXAlignment.Center,6) or nil
+		if emptyLbl then
+			local function updateEmpty()
+				local has=false
+				for _,col in ipairs({left,right}) do
+					for _,c in ipairs(col:GetChildren()) do
+						if c:IsA("Frame") and c.Visible then
+							has=true
+							break
+						end
+					end
+					if has then break end
+				end
+				emptyLbl.Visible=not has
+			end
+			left.ChildAdded:Connect(updateEmpty)
+			left.ChildRemoved:Connect(updateEmpty)
+			right.ChildAdded:Connect(updateEmpty)
+			right.ChildRemoved:Connect(updateEmpty)
+			updateEmpty()
+		end
+
 		local function addSection(col,title,rawTitle)
 			local open=true
 			local hdrH=28
