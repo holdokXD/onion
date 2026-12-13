@@ -205,6 +205,7 @@ return function(ctx)
 		Size=UDim2.new(1,0,0,32),
 		BackgroundColor3=Color3.fromRGB(22,22,26),
 		BorderSizePixel=0,
+		Visible=false,
 		ZIndex=5
 	})
 	round(tabHighlight,10)
@@ -293,6 +294,15 @@ return function(ctx)
 		ZIndex=4
 	})
 	ctx.pagesHolder=pagesHolder
+
+	local emptyPage=mk("Frame",pagesHolder,{
+		Name="EmptyPage",
+		Size=UDim2.fromScale(1,1),
+		BackgroundTransparency=1,
+		Visible=false,
+		ZIndex=5
+	})
+	lbl(emptyPage,":(",UDim2.fromScale(1,1),UDim2.new(),C.SUB,42,Enum.Font.GothamBold,Enum.TextXAlignment.Center,6)
 
 	local popupLayer=mk("Frame",ctx.gui,{
 		Name="PopupLayer",
@@ -606,10 +616,11 @@ return function(ctx)
 	popupClose.MouseEnter:Connect(function() tw(popupClose,.16,{TextColor3=C.TXT},Enum.EasingStyle.Quad) end)
 	popupClose.MouseLeave:Connect(function() tw(popupClose,.16,{TextColor3=C.SUB},Enum.EasingStyle.Quad) end)
 
-	local tabs,tabOrder,tabSeq={}, {}, 0
+	local tabs,tabOrder,tabSeq={},{},0
 	local pageTweens,hlTween={},nil
 	local settingsTab=nil
 	ctx.tabs=tabs
+	ctx.tabOrder=tabOrder
 	ctx.activeTab=nil
 
 	local function layoutTabs()
@@ -622,12 +633,35 @@ return function(ctx)
 		end
 	end
 
+	function ctx.showEmptyPage()
+		if searchBox.Text~="" then searchBox.Text="" end
+		ctx.closePopup()
+		tabSeq+=1
+		ctx.activeTab=nil
+		for k,t in pairs(pageTweens) do
+			t:Cancel()
+			pageTweens[k]=nil
+		end
+		if hlTween then hlTween:Cancel() hlTween=nil end
+		tabHighlight.Visible=false
+		for _,t in pairs(tabs) do
+			t.page.Visible=false
+			t.page.Position=UDim2.fromScale(0,0)
+			tw(t.btn,.2,{TextColor3=Color3.fromRGB(122,122,130)},Enum.EasingStyle.Quad)
+		end
+		emptyPage.Visible=true
+	end
+
 	function ctx.selectTab(name)
 		local key=rawKey(name)
-		if not tabs[key] then return end
+		if not tabs[key] then
+			ctx.showEmptyPage()
+			return
+		end
 		if searchBox.Text~="" then searchBox.Text="" end
 		if ctx.activeTab==key then return end
 		ctx.closePopup()
+		emptyPage.Visible=false
 		tabSeq+=1
 		local seq=tabSeq
 		local prev=ctx.activeTab and tabs[ctx.activeTab]
@@ -650,6 +684,7 @@ return function(ctx)
 		end
 
 		local targetPos=UDim2.fromOffset(0,(nxt.order-1)*38)
+		tabHighlight.Visible=true
 		if not prev then
 			tabHighlight.Position=targetPos
 			nxt.page.Position=UDim2.fromScale(0,0)
@@ -674,6 +709,14 @@ return function(ctx)
 				prev.page.Position=UDim2.fromScale(0,0)
 			end
 		end)
+	end
+
+	function ctx.selectTabByIndex(idx)
+		if type(idx)=="number" and idx>=1 and math.floor(idx)==idx and tabOrder[idx] then
+			ctx.selectTab(tabOrder[idx].key)
+		else
+			ctx.showEmptyPage()
+		end
 	end
 
 	function ctx.createTab(name,isSettings)
@@ -861,13 +904,17 @@ return function(ctx)
 				searchPage.Visible=false
 				searchEmpty.Visible=false
 				if ctx.activeTab and tabs[ctx.activeTab] then
+					emptyPage.Visible=false
 					tabs[ctx.activeTab].page.Visible=true
 					tabs[ctx.activeTab].page.Position=UDim2.fromScale(0,0)
+				else
+					emptyPage.Visible=true
 				end
 				return
 			end
 
 			ctx.closePopup()
+			emptyPage.Visible=false
 			local q=lowerU(raw)
 			for k,t in pairs(pageTweens) do
 				t:Cancel()
