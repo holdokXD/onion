@@ -1,10 +1,16 @@
 return function(ctx)
-	function ctx.buildInfoTab()
+	function ctx.buildInfoTab(iOpts)
+		if ctx.infoBuilt then return end
+		ctx.infoBuilt=true
+		iOpts=type(iOpts)=="table" and iOpts or {}
+
 		local mk,tw,round,strokeOf,lbl,addScrollFade,attachButtonSheen=ctx.mk,ctx.tw,ctx.round,ctx.strokeOf,ctx.lbl,ctx.addScrollFade,ctx.attachButtonSheen
 		local K,C,player=ctx.K,ctx.C,ctx.player
 		local tr,bindText=ctx.tr,ctx.bindText
 
-		local infoPage=ctx.createTab("Info",false)
+		local tabName=iOpts.Name or "Info"
+		local infoPage=ctx.createTab(tabName,false)
+		ctx.infoTabKey=ctx.rawKey(tabName)
 
 		local profileCard=mk("Frame",infoPage,{
 			Position=UDim2.fromOffset(1,1),
@@ -256,13 +262,7 @@ return function(ctx)
 		mk("UIListLayout",logsScroll,{Padding=UDim.new(0,K.EL_PAD),SortOrder=Enum.SortOrder.LayoutOrder})
 		addScrollFade(logsScroll,Color3.fromRGB(11,11,13),12,12)
 
-		local LOGS=ctx.opts.Changelog or {
-			{ver="v1.4",text="Added Info tab with profile card, privacy toggle, details & changelog"},
-			{ver="v1.3",text="Added toggle sub-elements, swipe toggle & button sheen effect"},
-			{ver="v1.2",text="Added popup binds manager with rename, size & opacity controls"},
-			{ver="v1.1",text="Added corner resize, soft shadows, scroll fade & always-on search"},
-			{ver="v1.0",text="Initial Onion GUI release with configs, notify & colorpicker"}
-		}
+		local LOGS=iOpts.Changelog or ctx.opts.Changelog or {}
 
 		for idx,entry in ipairs(LOGS) do
 			local item=mk("Frame",logsScroll,{
@@ -320,7 +320,7 @@ return function(ctx)
 		mk("UIListLayout",socialsScroll,{Padding=UDim.new(0,8),SortOrder=Enum.SortOrder.LayoutOrder})
 		addScrollFade(socialsScroll,Color3.new(0,0,0),12,12)
 
-		local SOCIALS=ctx.opts.Socials or {
+		local SOCIALS=iOpts.Socials or ctx.opts.Socials or {
 			{
 				key="telegram",
 				url="https://t.me/onion347",
