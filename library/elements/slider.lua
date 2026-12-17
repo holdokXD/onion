@@ -3,17 +3,21 @@ return function(ctx)
 		opts=opts or {}
 		local key=ctx.rawKey(opts.Flag~=nil and opts.Flag or text)
 		local K,C=ctx.K,ctx.C
+		local h=opts.Height or K.EL_H
+		local r=opts.Radius or 10
+		local z=opts.ZIndex or 7
+		local ts=opts.TextSize or 11
 		local val=math.clamp(math.floor((def or min)+.5),min,max)
 
 		local box=ctx.mk("Frame",parent,{
-			Size=UDim2.new(1,0,0,K.EL_H),
+			Size=UDim2.new(1,0,0,h),
 			BackgroundColor3=C.BG,
 			BorderSizePixel=0,
-			ZIndex=7
+			ZIndex=z
 		})
-		ctx.round(box,10)
+		ctx.round(box,r)
 		ctx.strokeOf(box)
-		local tl=ctx.lbl(box,ctx.tr(text),UDim2.new(1,-56,0,14),UDim2.fromOffset(10,3),C.TXT,11,Enum.Font.GothamMedium,nil,8)
+		local tl=ctx.lbl(box,ctx.tr(text),UDim2.new(1,-56,0,14),UDim2.fromOffset(10,3),C.TXT,ts,Enum.Font.GothamMedium,nil,z+1)
 		ctx.bindText(tl,text)
 
 		local valBox=ctx.mk("TextBox",box,{
@@ -26,17 +30,17 @@ return function(ctx)
 			TextSize=10,
 			Font=Enum.Font.GothamMedium,
 			ClearTextOnFocus=false,
-			ZIndex=9
+			ZIndex=z+2
 		})
 		ctx.round(valBox,4)
 
 		local hit=ctx.mk("TextButton",box,{
 			Size=UDim2.new(1,-16,0,16),
-			Position=UDim2.fromOffset(8,17),
+			Position=UDim2.fromOffset(8,h-17),
 			BackgroundTransparency=1,
 			Text="",
 			AutoButtonColor=false,
-			ZIndex=9
+			ZIndex=z+2
 		})
 
 		local track=ctx.mk("Frame",hit,{
@@ -45,12 +49,12 @@ return function(ctx)
 			Size=UDim2.new(1,0,0,4),
 			BackgroundColor3=C.TRACK,
 			BorderSizePixel=0,
-			ZIndex=8
+			ZIndex=z+1
 		})
 		ctx.round(track,2)
 
 		local p0=(val-min)/math.max(1,max-min)
-		local fill=ctx.mk("Frame",track,{Size=UDim2.fromScale(p0,1),BackgroundColor3=C.FILL,BorderSizePixel=0,ZIndex=9})
+		local fill=ctx.mk("Frame",track,{Size=UDim2.fromScale(p0,1),BackgroundColor3=C.FILL,BorderSizePixel=0,ZIndex=z+2})
 		ctx.round(fill,2)
 
 		local knob=ctx.mk("Frame",track,{
@@ -59,7 +63,7 @@ return function(ctx)
 			Size=UDim2.fromOffset(10,10),
 			BackgroundColor3=C.KNOB,
 			BorderSizePixel=0,
-			ZIndex=10
+			ZIndex=z+3
 		})
 		ctx.round(knob,5)
 
