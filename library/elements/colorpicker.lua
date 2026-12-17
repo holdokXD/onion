@@ -193,19 +193,20 @@ return function(ctx)
 		local tl=ctx.lbl(row,ctx.tr(text),UDim2.new(1,-46,1,0),UDim2.fromOffset(10,0),C.TXT,ts,Enum.Font.GothamMedium,nil,z+1)
 		ctx.bindText(tl,text)
 
-		local swatch=ctx.mk("Frame",row,{
+		local swatch=ctx.mk("ImageLabel",row,{
 			AnchorPoint=Vector2.new(1,.5),
 			Position=UDim2.new(1,-10,.5,0),
-			Size=UDim2.fromOffset(18,18),
-			BackgroundColor3=col,
-			BorderSizePixel=0,
+			Size=UDim2.fromOffset(16,16),
+			BackgroundTransparency=1,
+			Image=K.PALETTE or "rbxassetid://10734910430",
+			ImageColor3=col,
+			ScaleType=Enum.ScaleType.Fit,
 			ZIndex=z+1
 		})
-		ctx.round(swatch,9)
 
 		local function setCol(c,fire)
 			col=c
-			swatch.BackgroundColor3=col
+			swatch.ImageColor3=col
 			if opts.Bindable then ctx.syncBindState(key) end
 			if fire and cb then cb(col) end
 		end
