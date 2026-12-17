@@ -73,6 +73,16 @@ end
 if left>0 then done.Event:Wait() end
 done:Destroy()
 
+local function mergeOpts(base,extra)
+	if not base then return extra end
+	local out={}
+	for k,v in pairs(base) do out[k]=v end
+	if type(extra)=="table" then
+		for k,v in pairs(extra) do out[k]=v end
+	end
+	return out
+end
+
 local Onion={}
 local activeCtx=nil
 
@@ -90,16 +100,16 @@ function Onion:CreateWindow(opts)
 		end
 	end
 
-	ctx.attachElements=function(parent)
+	ctx.attachElements=function(parent,defOpts)
 		local api={}
 		function api:AddSubtitle(text) return ctx.el.Subtitle(parent,text) end
 		function api:AddLabel(text) return ctx.el.Label(parent,text) end
-		function api:AddButton(text,cb,o) return ctx.el.Button(parent,text,cb,o) end
-		function api:AddInput(placeholder,cb) return ctx.el.Input(parent,placeholder,cb) end
-		function api:AddToggle(text,def,cb,o) return ctx.el.Toggle(parent,text,def,cb,o) end
-		function api:AddSlider(text,min,max,def,cb,o) return ctx.el.Slider(parent,text,min,max,def,cb,o) end
-		function api:AddDropdown(text,list,def,multi,cb,o) return ctx.el.Dropdown(parent,text,list,def,multi,cb,o) end
-		function api:AddColorpicker(text,def,cb,o) return ctx.el.Colorpicker(parent,text,def,cb,o) end
+		function api:AddButton(text,cb,o) return ctx.el.Button(parent,text,cb,mergeOpts(defOpts,o)) end
+		function api:AddInput(placeholder,cb,o) return ctx.el.Input(parent,placeholder,cb,mergeOpts(defOpts,o)) end
+		function api:AddToggle(text,def,cb,o) return ctx.el.Toggle(parent,text,def,cb,mergeOpts(defOpts,o)) end
+		function api:AddSlider(text,min,max,def,cb,o) return ctx.el.Slider(parent,text,min,max,def,cb,mergeOpts(defOpts,o)) end
+		function api:AddDropdown(text,list,def,multi,cb,o) return ctx.el.Dropdown(parent,text,list,def,multi,cb,mergeOpts(defOpts,o)) end
+		function api:AddColorpicker(text,def,cb,o) return ctx.el.Colorpicker(parent,text,def,cb,mergeOpts(defOpts,o)) end
 		return api
 	end
 
@@ -156,10 +166,10 @@ function Onion:CreateWindow(opts)
 		local k=ctx.rawKey(name)
 		if not firstUserTab then firstUserTab=k end
 		local tabApi={}
-		function tabApi:AddSection(side,title)
+		function tabApi:AddSection(side,title,defOpts)
 			local col=(side=="Right" or side=="right" or side==2) and rightCol or leftCol
 			local body=addSec(col,title)
-			return ctx.attachElements(body)
+			return ctx.attachElements(body,defOpts)
 		end
 		return tabApi
 	end
