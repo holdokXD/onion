@@ -162,12 +162,13 @@ function Onion:CreateWindow(opts)
 
 	function Win:AddTab(name)
 		local page=ctx.createTab(name,false)
-		local leftCol,rightCol,addSec=ctx.createColumns(page)
+		local leftCol,rightCol,addSec,fullCol=ctx.createColumns(page)
 		local k=ctx.rawKey(name)
 		if not firstUserTab then firstUserTab=k end
 		local tabApi={}
 		function tabApi:AddSection(side,title,defOpts)
-			local col=(side=="Right" or side=="right" or side==2) and rightCol or leftCol
+			local s=type(side)=="string" and side:lower() or side
+			local col=(s=="full" or s=="wide" or s==0) and fullCol or ((s=="right" or s==2) and rightCol or leftCol)
 			local body=addSec(col,title)
 			return ctx.attachElements(body,defOpts)
 		end
