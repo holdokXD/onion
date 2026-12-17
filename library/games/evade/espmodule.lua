@@ -5,15 +5,16 @@ return function(ctx)
 		local ratio=opts.Split or .56
 		local sec=tab:AddSection(opts.Side or "Full",opts.Title or {"ESP","ESP"})
 
-		local masterTgl=sec:AddToggle(opts.MasterToggle or {"Enable ESP","Включить ESP"},opts.MasterDefault==true,opts.OnMasterToggle,{
-			Bindable=opts.MasterBindable~=false,
-			Flag=opts.MasterFlag
-		})
+		local body=sec.Body
+		if not body then
+			local tmp=sec:AddSubtitle("")
+			body=tmp.Parent
+			tmp:Destroy()
+		end
 
-		local host=masterTgl.SubBody
-		local pm=ctx.secMeta[host]
+		local pm=ctx.secMeta[body]
 
-		local splitWrap=ctx.mk("Frame",host,{
+		local splitWrap=ctx.mk("Frame",body,{
 			Size=UDim2.new(1,0,0,0),
 			BackgroundTransparency=1,
 			ZIndex=7
@@ -69,6 +70,16 @@ return function(ctx)
 		local leftApi=ctx.attachElements(leftCol,elOpts)
 		local rightApi=ctx.attachElements(rightCol,elOpts)
 
+		local masterTgl=nil
+		local targetHost=leftApi
+		if opts.MasterToggle~=false then
+			masterTgl=leftApi:AddToggle(opts.MasterToggle or {"Enable ESP","Включить ESP"},opts.MasterDefault==true,opts.OnMasterToggle,{
+				Bindable=opts.MasterBindable~=false,
+				Flag=opts.MasterFlag
+			})
+			targetHost=masterTgl
+		end
+
 		local api={
 			Section=sec,
 			Master=masterTgl,
@@ -78,11 +89,12 @@ return function(ctx)
 
 		function api:AddTarget(label,o)
 			o=o or {}
-			local tgl=leftApi:AddToggle(label,o.Default==true,o.OnToggle,{
+			local host=o.OutsideMaster and leftApi or targetHost
+			local tgl=host:AddToggle(label,o.Default==true,o.OnToggle,{
 				Bindable=o.Bindable==true,
 				Flag=o.Flag,
-				Height=o.Height,
-				TextSize=o.TextSize
+				Height=o.Height or elOpts.Height,
+				TextSize=o.TextSize or elOpts.TextSize
 			})
 			local colApi=o.Color and tgl:AddInlineColor(o.Color,o.OnColor,{Title=o.ColorTitle}) or nil
 			local optApi=o.Options and tgl:AddInlineDropdown(o.Options,o.DefaultOptions,o.Multi~=false,o.OnOptions,{Title=o.OptionsTitle}) or nil
