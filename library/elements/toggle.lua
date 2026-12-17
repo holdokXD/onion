@@ -50,8 +50,8 @@ return function(ctx)
 
 		local addonWrap=ctx.mk("Frame",row,{
 			AnchorPoint=Vector2.new(1,.5),
-			Position=UDim2.new(1,-52,.5,0),
-			Size=UDim2.fromOffset(0,22),
+			Position=UDim2.new(1,-50,.5,0),
+			Size=UDim2.fromOffset(0,20),
 			AutomaticSize=Enum.AutomaticSize.X,
 			BackgroundTransparency=1,
 			ZIndex=z+2
@@ -60,13 +60,13 @@ return function(ctx)
 			FillDirection=Enum.FillDirection.Horizontal,
 			HorizontalAlignment=Enum.HorizontalAlignment.Right,
 			VerticalAlignment=Enum.VerticalAlignment.Center,
-			Padding=UDim.new(0,6),
+			Padding=UDim.new(0,4),
 			SortOrder=Enum.SortOrder.LayoutOrder
 		})
 
 		local function syncTitleW()
 			local w=addonList.AbsoluteContentSize.X
-			tl.Size=UDim2.new(1,-(58+(w>0 and w+6 or 0)),1,0)
+			tl.Size=UDim2.new(1,-(54+(w>0 and w+4 or 0)),1,0)
 		end
 		addonList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(syncTitleW)
 
@@ -195,24 +195,34 @@ return function(ctx)
 			local col=defCol or Color3.fromRGB(215,92,92)
 			local flag=ctx.rawKey(o.Flag~=nil and o.Flag or (key.."_Color"))
 
-			local sw=ctx.mk("TextButton",addonWrap,{
+			local swBtn=ctx.mk("TextButton",addonWrap,{
 				LayoutOrder=addonOrd,
-				Size=UDim2.fromOffset(16,16),
-				BackgroundColor3=col,
-				BorderSizePixel=0,
+				Size=UDim2.fromOffset(18,18),
+				BackgroundTransparency=1,
 				Text="",
 				AutoButtonColor=false,
 				ZIndex=z+3
 			})
-			ctx.round(sw,8)
+			local swIcon=ctx.mk("ImageLabel",swBtn,{
+				AnchorPoint=Vector2.new(.5,.5),
+				Position=UDim2.fromScale(.5,.5),
+				Size=UDim2.fromOffset(14,14),
+				BackgroundTransparency=1,
+				Image=K.PALETTE or "rbxassetid://10734910430",
+				ImageColor3=col,
+				ScaleType=Enum.ScaleType.Fit,
+				ZIndex=z+4
+			})
+			swBtn.MouseEnter:Connect(function() ctx.tw(swIcon,.14,{Size=UDim2.fromOffset(16,16)},Enum.EasingStyle.Quad) end)
+			swBtn.MouseLeave:Connect(function() ctx.tw(swIcon,.14,{Size=UDim2.fromOffset(14,14)},Enum.EasingStyle.Quad) end)
 
 			local function setCol(c,fire)
 				col=c
-				sw.BackgroundColor3=col
+				swIcon.ImageColor3=col
 				if fire and onColor then onColor(col) end
 			end
 
-			sw.Activated:Connect(function()
+			swBtn.Activated:Connect(function()
 				ctx.openColorPopup(o.Title or text,col,function(c) setCol(c,true) end,true)
 			end)
 
@@ -255,7 +265,7 @@ return function(ctx)
 
 			local btn=ctx.mk("TextButton",addonWrap,{
 				LayoutOrder=addonOrd,
-				Size=UDim2.fromOffset(20,20),
+				Size=UDim2.fromOffset(18,18),
 				BackgroundTransparency=1,
 				Text="",
 				AutoButtonColor=false,
@@ -265,8 +275,8 @@ return function(ctx)
 			for b=1,3 do
 				bars[b]=ctx.mk("Frame",btn,{
 					AnchorPoint=Vector2.new(.5,0),
-					Position=UDim2.new(.5,0,0,5+(b-1)*4),
-					Size=UDim2.fromOffset(11,1.5),
+					Position=UDim2.new(.5,0,0,4+(b-1)*4),
+					Size=UDim2.fromOffset(10,1.5),
 					BackgroundColor3=C.SUB,
 					BorderSizePixel=0,
 					ZIndex=z+4
@@ -320,7 +330,7 @@ return function(ctx)
 
 			local btn=ctx.mk("TextButton",addonWrap,{
 				LayoutOrder=addonOrd,
-				Size=UDim2.fromOffset(20,20),
+				Size=UDim2.fromOffset(18,18),
 				BackgroundTransparency=1,
 				Text="",
 				AutoButtonColor=false,
