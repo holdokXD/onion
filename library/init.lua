@@ -118,6 +118,38 @@ function Onion:CreateWindow(opts)
 	local Win={}
 	local firstUserTab=nil
 
+	function Win:LoadModule(path)
+		local p=tostring(path or ""):gsub("^/+","")
+		if not p:match("%.lua$") then p=p..".lua" end
+		local mod=mods[p]
+		if not mod then
+			local url=BASE..p..bust
+			local src,err=fetchFile(url)
+			if not src then
+				task.wait(.25)
+				src,err=fetchFile(url)
+			end
+			if src then
+				local fn,synErr=loadstring(src,p)
+				if fn then
+					local ok2,res=pcall(fn)
+					if ok2 and type(res)=="function" then
+						mod=res
+						mods[p]=mod
+					else
+						warn("[Onion] init error in "..p..": "..tostring(res))
+					end
+				else
+					warn("[Onion] syntax error in "..p..": "..tostring(synErr))
+				end
+			else
+				warn("[Onion] failed to fetch "..p.." ("..tostring(err)..")")
+			end
+		end
+		if mod then return mod(ctx) end
+		return nil
+	end
+
 	function Win:AddTab(name)
 		local page=ctx.createTab(name,false)
 		local leftCol,rightCol,addSec=ctx.createColumns(page)
