@@ -70,29 +70,15 @@ return function(ctx)
 		local leftApi=ctx.attachElements(leftCol,elOpts)
 		local rightApi=ctx.attachElements(rightCol,elOpts)
 
-		local masterTgl=nil
-		local targetHost=leftApi
-		if opts.MasterToggle~=false then
-			masterTgl=leftApi:AddToggle(opts.MasterToggle or {"Enable ESP","Включить ESP"},opts.MasterDefault==true,opts.OnMasterToggle,{
-				Bindable=opts.MasterBindable~=false,
-				Flag=opts.MasterFlag,
-				Height=elOpts.Height,
-				TextSize=elOpts.TextSize
-			})
-			targetHost=masterTgl
-		end
-
 		local api={
 			Section=sec,
-			Master=masterTgl,
 			Left=leftApi,
 			Right=rightApi
 		}
 
 		function api:AddTarget(label,o)
 			o=o or {}
-			local host=o.OutsideMaster and leftApi or targetHost
-			local tgl=host:AddToggle(label,o.Default==true,o.OnToggle,{
+			local tgl=leftApi:AddToggle(label,o.Default==true,o.OnToggle,{
 				Bindable=o.Bindable==true,
 				Flag=o.Flag,
 				Height=o.Height or elOpts.Height,
