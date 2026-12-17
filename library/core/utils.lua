@@ -52,7 +52,8 @@ return function(ctx)
 		EYE="rbxassetid://10723346959",
 		EYE_OFF="rbxassetid://10723346871",
 		SEND="rbxassetid://10734943902",
-		YT="rbxassetid://10747384394"
+		YT="rbxassetid://10747384394",
+		PALETTE="rbxassetid://10734910430"
 	}
 	ctx.K=K
 
