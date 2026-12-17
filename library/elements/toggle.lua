@@ -4,24 +4,28 @@ return function(ctx)
 		local key=ctx.rawKey(opts.Flag~=nil and opts.Flag or text)
 		local state=def==true
 		local K,C=ctx.K,ctx.C
+		local elH=opts.Height or K.EL_H
+		local r=opts.Radius or 10
+		local z=opts.ZIndex or 7
+		local ts=opts.TextSize or 12
 
 		local wrap=ctx.mk("Frame",parent,{
-			Size=UDim2.new(1,0,0,K.EL_H),
+			Size=UDim2.new(1,0,0,elH),
 			BackgroundTransparency=1,
-			ZIndex=7
+			ZIndex=z
 		})
 
 		local row=ctx.mk("TextButton",wrap,{
-			Size=UDim2.new(1,0,0,K.EL_H),
+			Size=UDim2.new(1,0,0,elH),
 			BackgroundColor3=C.BG,
 			BorderSizePixel=0,
 			Text="",
 			AutoButtonColor=false,
-			ZIndex=7
+			ZIndex=z
 		})
-		ctx.round(row,10)
+		ctx.round(row,r)
 		ctx.strokeOf(row)
-		local tl=ctx.lbl(row,ctx.tr(text),UDim2.new(1,-56,1,0),UDim2.fromOffset(10,0),C.TXT,12,Enum.Font.GothamMedium,nil,8)
+		local tl=ctx.lbl(row,ctx.tr(text),UDim2.new(1,-56,1,0),UDim2.fromOffset(10,0),C.TXT,ts,Enum.Font.GothamMedium,nil,z+1)
 		ctx.bindText(tl,text)
 
 		local track=ctx.mk("Frame",row,{
@@ -30,7 +34,7 @@ return function(ctx)
 			Size=UDim2.fromOffset(36,20),
 			BackgroundColor3=state and C.ON or C.OFF,
 			BorderSizePixel=0,
-			ZIndex=8
+			ZIndex=z+1
 		})
 		ctx.round(track,10)
 
@@ -40,17 +44,45 @@ return function(ctx)
 			Size=UDim2.fromOffset(16,16),
 			BackgroundColor3=C.KNOB,
 			BorderSizePixel=0,
-			ZIndex=9
+			ZIndex=z+2
 		})
 		ctx.round(knob,8)
 
+		local addonWrap=ctx.mk("Frame",row,{
+			AnchorPoint=Vector2.new(1,.5),
+			Position=UDim2.new(1,-52,.5,0),
+			Size=UDim2.fromOffset(0,22),
+			AutomaticSize=Enum.AutomaticSize.X,
+			BackgroundTransparency=1,
+			ZIndex=z+2
+		})
+		local addonList=ctx.mk("UIListLayout",addonWrap,{
+			FillDirection=Enum.FillDirection.Horizontal,
+			HorizontalAlignment=Enum.HorizontalAlignment.Right,
+			VerticalAlignment=Enum.VerticalAlignment.Center,
+			Padding=UDim.new(0,6),
+			SortOrder=Enum.SortOrder.LayoutOrder
+		})
+
+		local function syncTitleW()
+			local w=addonList.AbsoluteContentSize.X
+			tl.Size=UDim2.new(1,-(58+(w>0 and w+6 or 0)),1,0)
+		end
+		addonList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(syncTitleW)
+
+		local function hitAddon(pos)
+			if addonList.AbsoluteContentSize.X<=0 then return false end
+			local p,s=addonWrap.AbsolutePosition,addonWrap.AbsoluteSize
+			return pos.X>=p.X-2 and pos.X<=p.X+s.X+2 and pos.Y>=p.Y-4 and pos.Y<=p.Y+s.Y+4
+		end
+
 		local subWrap=ctx.mk("Frame",wrap,{
-			Position=UDim2.fromOffset(-2,K.EL_H),
+			Position=UDim2.fromOffset(-2,elH),
 			Size=UDim2.new(1,4,0,0),
 			BackgroundTransparency=1,
 			ClipsDescendants=true,
 			Visible=false,
-			ZIndex=7
+			ZIndex=z
 		})
 
 		local subBody=ctx.mk("Frame",subWrap,{
@@ -58,7 +90,7 @@ return function(ctx)
 			Size=UDim2.new(1,-4,0,0),
 			AutomaticSize=Enum.AutomaticSize.Y,
 			BackgroundTransparency=1,
-			ZIndex=7
+			ZIndex=z
 		})
 		ctx.mk("UIPadding",subBody,{PaddingTop=UDim.new(0,K.EL_PAD),PaddingBottom=UDim.new(0,2)})
 		local subList=ctx.mk("UIListLayout",subBody,{Padding=UDim.new(0,K.EL_PAD),SortOrder=Enum.SortOrder.LayoutOrder})
@@ -75,7 +107,7 @@ return function(ctx)
 			local hasSub=subList.AbsoluteContentSize.Y>0
 			local openSub=state and hasSub
 			local targetSubH=openSub and (subList.AbsoluteContentSize.Y+K.EL_PAD+2) or 0
-			local targetWrapH=openSub and (K.EL_H+subList.AbsoluteContentSize.Y+K.EL_PAD) or K.EL_H
+			local targetWrapH=openSub and (elH+subList.AbsoluteContentSize.Y+K.EL_PAD) or elH
 			if wrapTween then wrapTween:Cancel() wrapTween=nil end
 			if subTween then subTween:Cancel() subTween=nil end
 			if openSub then subWrap.Visible=true end
@@ -110,7 +142,7 @@ return function(ctx)
 		end
 
 		row.InputBegan:Connect(function(i)
-			if ctx.isDragging() then return end
+			if ctx.isDragging() or hitAddon(i.Position) then return end
 			if i.UserInputType~=Enum.UserInputType.MouseButton1 and i.UserInputType~=Enum.UserInputType.Touch then return end
 			local startPos=i.Position
 			local swiped,cancelled=false,false
@@ -154,6 +186,179 @@ return function(ctx)
 		api.Set=function(_,v,fire) set(v,fire~=false) end
 		api.Get=function() return state end
 		api.SubBody=subBody
+
+		local addonOrd=0
+
+		function api:AddInlineColor(defCol,onColor,o)
+			o=o or {}
+			addonOrd+=1
+			local col=defCol or Color3.fromRGB(215,92,92)
+			local flag=ctx.rawKey(o.Flag~=nil and o.Flag or (key.."_Color"))
+
+			local sw=ctx.mk("TextButton",addonWrap,{
+				LayoutOrder=addonOrd,
+				Size=UDim2.fromOffset(16,16),
+				BackgroundColor3=col,
+				BorderSizePixel=0,
+				Text="",
+				AutoButtonColor=false,
+				ZIndex=z+3
+			})
+			ctx.round(sw,8)
+
+			local function setCol(c,fire)
+				col=c
+				sw.BackgroundColor3=col
+				if fire and onColor then onColor(col) end
+			end
+
+			sw.Activated:Connect(function()
+				ctx.openColorPopup(o.Title or text,col,function(c) setCol(c,true) end,true)
+			end)
+
+			if o.Flag~=false then
+				ctx.cfgReg[flag]={
+					get=function() return {c={col.R,col.G,col.B}} end,
+					set=function(t) if type(t)=="table" and t.c then setCol(Color3.new(t.c[1],t.c[2],t.c[3]),true) end end
+				}
+			end
+
+			task.defer(syncTitleW)
+			return {
+				Set=function(_,c,fire) setCol(c,fire~=false) end,
+				Get=function() return col end
+			}
+		end
+
+		function api:AddInlineDropdown(listSrc,defOpt,multi,onPick,o)
+			o=o or {}
+			addonOrd+=1
+			local flag=ctx.rawKey(o.Flag~=nil and o.Flag or (key.."_Options"))
+			local curSrc=listSrc
+			local function getOpts() return type(curSrc)=="function" and curSrc() or curSrc end
+
+			local sel=not multi and (defOpt and ctx.rawKey(defOpt) or (type(curSrc)=="table" and curSrc[1] and ctx.rawKey(curSrc[1])) or "None") or nil
+			local chosen={}
+			if multi and type(defOpt)=="table" then
+				for _,v in ipairs(defOpt) do chosen[ctx.rawKey(v)]=true end
+			end
+
+			local function getSelected()
+				if not multi then return sel end
+				local out={}
+				for _,it in ipairs(getOpts()) do
+					local k=ctx.rawKey(it)
+					if chosen[k] then table.insert(out,k) end
+				end
+				return out
+			end
+
+			local btn=ctx.mk("TextButton",addonWrap,{
+				LayoutOrder=addonOrd,
+				Size=UDim2.fromOffset(20,20),
+				BackgroundTransparency=1,
+				Text="",
+				AutoButtonColor=false,
+				ZIndex=z+3
+			})
+			local bars={}
+			for b=1,3 do
+				bars[b]=ctx.mk("Frame",btn,{
+					AnchorPoint=Vector2.new(.5,0),
+					Position=UDim2.new(.5,0,0,5+(b-1)*4),
+					Size=UDim2.fromOffset(11,1.5),
+					BackgroundColor3=C.SUB,
+					BorderSizePixel=0,
+					ZIndex=z+4
+				})
+				ctx.round(bars[b],1)
+			end
+			btn.MouseEnter:Connect(function()
+				for _,bar in ipairs(bars) do ctx.tw(bar,.14,{BackgroundColor3=C.TXT},Enum.EasingStyle.Quad) end
+			end)
+			btn.MouseLeave:Connect(function()
+				for _,bar in ipairs(bars) do ctx.tw(bar,.14,{BackgroundColor3=C.SUB},Enum.EasingStyle.Quad) end
+			end)
+
+			local function setVal(v,fire)
+				if multi then
+					table.clear(chosen)
+					if type(v)=="table" then
+						for _,x in ipairs(v) do chosen[ctx.rawKey(x)]=true end
+					end
+					if fire and onPick then onPick(getSelected()) end
+				else
+					sel=v and ctx.rawKey(v) or "None"
+					if fire and onPick then onPick(sel) end
+				end
+			end
+
+			btn.Activated:Connect(function()
+				ctx.openDropPopup(o.Title or text,getOpts,multi,chosen,sel,function(res)
+					if not multi then sel=res end
+					if onPick then onPick(res) end
+				end,true)
+			end)
+
+			if o.Flag~=false then
+				ctx.cfgReg[flag]={get=getSelected,set=function(v) setVal(v,true) end}
+			end
+
+			task.defer(syncTitleW)
+			return {
+				Set=function(_,v,fire) setVal(v,fire~=false) end,
+				Get=getSelected,
+				Refresh=function(_,newSrc) curSrc=newSrc end
+			}
+		end
+
+		function api:AddInlineInput(placeholder,defVal,onSave,o)
+			o=o or {}
+			addonOrd+=1
+			local flag=ctx.rawKey(o.Flag~=nil and o.Flag or (key.."_Input"))
+			local curVal=tostring(defVal or "")
+
+			local btn=ctx.mk("TextButton",addonWrap,{
+				LayoutOrder=addonOrd,
+				Size=UDim2.fromOffset(20,20),
+				BackgroundTransparency=1,
+				Text="",
+				AutoButtonColor=false,
+				ZIndex=z+3
+			})
+			local icon=ctx.mk("ImageLabel",btn,{
+				AnchorPoint=Vector2.new(.5,.5),
+				Position=UDim2.fromScale(.5,.5),
+				Size=UDim2.fromOffset(11,11),
+				BackgroundTransparency=1,
+				Image=K.PENCIL,
+				ImageColor3=C.SUB,
+				ScaleType=Enum.ScaleType.Fit,
+				ZIndex=z+4
+			})
+			btn.MouseEnter:Connect(function() ctx.tw(icon,.14,{ImageColor3=C.TXT},Enum.EasingStyle.Quad) end)
+			btn.MouseLeave:Connect(function() ctx.tw(icon,.14,{ImageColor3=C.SUB},Enum.EasingStyle.Quad) end)
+
+			local function setVal(v,fire)
+				curVal=tostring(v or "")
+				if fire and onSave then onSave(curVal) end
+			end
+
+			btn.Activated:Connect(function()
+				ctx.openInputPopup(o.Title or text,placeholder,curVal,function(v) setVal(v,true) end,true)
+			end)
+
+			if o.Flag~=false then
+				ctx.cfgReg[flag]={get=function() return curVal end,set=function(v) setVal(v,true) end}
+			end
+
+			task.defer(syncTitleW)
+			return {
+				Set=function(_,v,fire) setVal(v,fire~=false) end,
+				Get=function() return curVal end
+			}
+		end
+
 		return api
 	end
 end
