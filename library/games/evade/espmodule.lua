@@ -1,28 +1,27 @@
 return function()
 	return function(tab,opts)
 		opts=opts or {}
-		local elOpts=opts.ElementOpts
-		local leftSec=tab:AddSection("Left",opts.LeftTitle or {"ESP","ESP"},elOpts)
-		local rightSec=tab:AddSection("Right",opts.RightTitle or {"ESP Settings","Настройки ESP"},elOpts)
-
+		local sec=tab:AddSection(opts.Side or "Full",opts.Title or {"ESP","ESP"},opts.ElementOpts)
+		local host=sec
 		local masterTgl=nil
-		if opts.MasterToggle then
-			masterTgl=leftSec:AddToggle(opts.MasterToggle,opts.MasterDefault==true,opts.OnMasterToggle,{
+
+		if opts.MasterToggle~=false then
+			masterTgl=sec:AddToggle(opts.MasterToggle or {"Enable ESP","Включить ESP"},opts.MasterDefault==true,opts.OnMasterToggle,{
 				Bindable=opts.MasterBindable~=false,
 				Flag=opts.MasterFlag
 			})
+			host=masterTgl
 		end
 
 		local api={
-			Left=leftSec,
-			Right=rightSec,
+			Section=sec,
 			Master=masterTgl
 		}
 
 		function api:AddTarget(label,o)
 			o=o or {}
-			local host=(o.InsideMaster and masterTgl) or leftSec
-			local tgl=host:AddToggle(label,o.Default==true,o.OnToggle,{
+			local targetHost=o.OutsideMaster and sec or host
+			local tgl=targetHost:AddToggle(label,o.Default==true,o.OnToggle,{
 				Bindable=o.Bindable==true,
 				Flag=o.Flag,
 				Height=o.Height,
@@ -34,14 +33,14 @@ return function()
 			return tgl,colApi,optApi,inpApi
 		end
 
-		function api:AddSubtitle(t) return rightSec:AddSubtitle(t) end
-		function api:AddLabel(t) return rightSec:AddLabel(t) end
-		function api:AddButton(t,cb,o) return rightSec:AddButton(t,cb,o) end
-		function api:AddInput(p,cb,o) return rightSec:AddInput(p,cb,o) end
-		function api:AddToggle(t,d,cb,o) return rightSec:AddToggle(t,d,cb,o) end
-		function api:AddSlider(t,mn,mx,d,cb,o) return rightSec:AddSlider(t,mn,mx,d,cb,o) end
-		function api:AddDropdown(t,l,d,m,cb,o) return rightSec:AddDropdown(t,l,d,m,cb,o) end
-		function api:AddColorpicker(t,d,cb,o) return rightSec:AddColorpicker(t,d,cb,o) end
+		function api:AddSubtitle(t) return host:AddSubtitle(t) end
+		function api:AddLabel(t) return host:AddLabel(t) end
+		function api:AddButton(t,cb,o) return host:AddButton(t,cb,o) end
+		function api:AddInput(p,cb,o) return host:AddInput(p,cb,o) end
+		function api:AddToggle(t,d,cb,o) return host:AddToggle(t,d,cb,o) end
+		function api:AddSlider(t,mn,mx,d,cb,o) return host:AddSlider(t,mn,mx,d,cb,o) end
+		function api:AddDropdown(t,l,d,m,cb,o) return host:AddDropdown(t,l,d,m,cb,o) end
+		function api:AddColorpicker(t,d,cb,o) return host:AddColorpicker(t,d,cb,o) end
 
 		return api
 	end
