@@ -75,7 +75,9 @@ return function(ctx)
 		if opts.MasterToggle~=false then
 			masterTgl=leftApi:AddToggle(opts.MasterToggle or {"Enable ESP","Включить ESP"},opts.MasterDefault==true,opts.OnMasterToggle,{
 				Bindable=opts.MasterBindable~=false,
-				Flag=opts.MasterFlag
+				Flag=opts.MasterFlag,
+				Height=elOpts.Height,
+				TextSize=elOpts.TextSize
 			})
 			targetHost=masterTgl
 		end
