@@ -762,42 +762,74 @@ return function(ctx)
 	function ctx.createColumns(page,noReg)
 		local tabObj=tabs[page.Name]
 		local tabLabel=tabObj and tabObj.label or page.Name
+
+		local mainSc=mk("ScrollingFrame",page,{
+			Size=UDim2.fromScale(1,1),
+			BackgroundTransparency=1,
+			BorderSizePixel=0,
+			ScrollBarThickness=0,
+			AutomaticCanvasSize=Enum.AutomaticSize.Y,
+			CanvasSize=UDim2.new(),
+			ScrollingDirection=Enum.ScrollingDirection.Y,
+			ElasticBehavior=Enum.ElasticBehavior.WhenScrollable,
+			ZIndex=5
+		})
+		mk("UIPadding",mainSc,{PaddingTop=UDim.new(0,1),PaddingBottom=UDim.new(0,4),PaddingLeft=UDim.new(0,1),PaddingRight=UDim.new(0,1)})
+		mk("UIListLayout",mainSc,{Padding=UDim.new(0,8),SortOrder=Enum.SortOrder.LayoutOrder})
+		addScrollFade(mainSc,Color3.new(0,0,0),12,13)
+
+		local colsRow=mk("Frame",mainSc,{
+			LayoutOrder=0,
+			Size=UDim2.new(1,0,0,0),
+			BackgroundTransparency=1,
+			Visible=false,
+			ZIndex=5
+		})
+
 		local function makeCol(pos)
-			local sc=mk("ScrollingFrame",page,{
-				Size=UDim2.new(.5,-4,1,0),
+			local f=mk("Frame",colsRow,{
+				Size=UDim2.new(.5,-4,0,0),
 				Position=pos,
 				BackgroundTransparency=1,
-				BorderSizePixel=0,
-				ScrollBarThickness=0,
-				AutomaticCanvasSize=Enum.AutomaticSize.Y,
-				CanvasSize=UDim2.new(),
-				ScrollingDirection=Enum.ScrollingDirection.Y,
-				ElasticBehavior=Enum.ElasticBehavior.WhenScrollable,
 				ZIndex=5
 			})
-			mk("UIPadding",sc,{PaddingTop=UDim.new(0,1),PaddingBottom=UDim.new(0,4),PaddingLeft=UDim.new(0,1),PaddingRight=UDim.new(0,1)})
-			mk("UIListLayout",sc,{Padding=UDim.new(0,8),SortOrder=Enum.SortOrder.LayoutOrder})
-			addScrollFade(sc,Color3.new(0,0,0),12,13)
-			return sc
+			local l=mk("UIListLayout",f,{Padding=UDim.new(0,8),SortOrder=Enum.SortOrder.LayoutOrder})
+			return f,l
 		end
 
-		local left,right=makeCol(UDim2.fromOffset(0,0)),makeCol(UDim2.new(.5,4,0,0))
+		local left,leftList=makeCol(UDim2.fromOffset(0,0))
+		local right,rightList=makeCol(UDim2.new(.5,4,0,0))
+
+		local function syncCols()
+			local lh,rh=leftList.AbsoluteContentSize.Y,rightList.AbsoluteContentSize.Y
+			local maxH=math.max(lh,rh)
+			left.Size=UDim2.new(.5,-4,0,lh)
+			right.Size=UDim2.new(.5,-4,0,rh)
+			colsRow.Size=UDim2.new(1,0,0,maxH)
+			colsRow.Visible=maxH>0
+		end
+		leftList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(syncCols)
+		rightList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(syncCols)
 
 		local emptyLbl=not noReg and lbl(page,":(",UDim2.fromScale(1,1),UDim2.new(),C.SUB,42,Enum.Font.GothamBold,Enum.TextXAlignment.Center,6) or nil
 		if emptyLbl then
 			local function updateEmpty()
 				local has=false
-				for _,col in ipairs({left,right}) do
-					for _,c in ipairs(col:GetChildren()) do
-						if c:IsA("Frame") and c.Visible then
-							has=true
-							break
+				for _,c in ipairs(mainSc:GetChildren()) do
+					if c:IsA("Frame") and c~=colsRow and c.Visible then has=true break end
+				end
+				if not has then
+					for _,col in ipairs({left,right}) do
+						for _,c in ipairs(col:GetChildren()) do
+							if c:IsA("Frame") and c.Visible then has=true break end
 						end
+						if has then break end
 					end
-					if has then break end
 				end
 				emptyLbl.Visible=not has
 			end
+			mainSc.ChildAdded:Connect(updateEmpty)
+			mainSc.ChildRemoved:Connect(updateEmpty)
 			left.ChildAdded:Connect(updateEmpty)
 			left.ChildRemoved:Connect(updateEmpty)
 			right.ChildAdded:Connect(updateEmpty)
@@ -805,11 +837,22 @@ return function(ctx)
 			updateEmpty()
 		end
 
+		local rowOrd=0
 		local function addSection(col,title,rawTitle)
 			local open=true
 			local hdrH=28
 			local secName=title or "Section"
+			local ord=0
+			if col==mainSc then
+				rowOrd+=1
+				ord=rowOrd
+			elseif colsRow.LayoutOrder==0 then
+				rowOrd+=1
+				colsRow.LayoutOrder=rowOrd
+			end
+
 			local box=mk("Frame",col,{
+				LayoutOrder=ord,
 				Size=UDim2.new(1,0,0,hdrH+16),
 				BackgroundColor3=Color3.fromRGB(11,11,13),
 				BorderSizePixel=0,
@@ -882,7 +925,7 @@ return function(ctx)
 			return body
 		end
 
-		return left,right,addSection
+		return left,right,addSection,mainSc
 	end
 
 	local applySearch
@@ -894,7 +937,7 @@ return function(ctx)
 			Visible=false,
 			ZIndex=7
 		})
-		local searchLeft,searchRight,searchSec=ctx.createColumns(searchPage,true)
+		local searchLeft,searchRight,searchSec,searchSc=ctx.createColumns(searchPage,true)
 		local searchEmpty=lbl(searchPage,":(",UDim2.fromScale(1,1),UDim2.new(),C.SUB,42,Enum.Font.GothamBold,Enum.TextXAlignment.Center,8)
 		searchEmpty.Visible=false
 
@@ -903,8 +946,8 @@ return function(ctx)
 				for _,c in ipairs(col:GetChildren()) do
 					if c:IsA("Frame") then c:Destroy() end
 				end
-				col.CanvasPosition=Vector2.new(0,0)
 			end
+			searchSc.CanvasPosition=Vector2.new(0,0)
 		end
 
 		local function restoreSearch()
