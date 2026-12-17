@@ -1,18 +1,23 @@
 return function(ctx)
 	ctx.el.Button=function(parent,text,cb,opts)
 		opts=opts or {}
+		local h=opts.Height or ctx.K.EL_H
+		local r=opts.Radius or 10
+		local z=opts.ZIndex or 7
+		local ts=opts.TextSize or 12
+
 		local btn=ctx.mk("TextButton",parent,{
-			Size=UDim2.new(1,0,0,ctx.K.EL_H),
+			Size=UDim2.new(1,0,0,h),
 			BackgroundColor3=ctx.C.BG,
 			BorderSizePixel=0,
 			Text="",
 			AutoButtonColor=false,
-			ZIndex=7
+			ZIndex=z
 		})
-		ctx.round(btn,10)
+		ctx.round(btn,r)
 		ctx.strokeOf(btn)
-		ctx.attachButtonSheen(btn,10)
-		local tl=ctx.lbl(btn,ctx.tr(text),UDim2.new(1,-16,1,0),UDim2.fromOffset(8,0),ctx.C.TXT,12,Enum.Font.GothamMedium,Enum.TextXAlignment.Center,9)
+		ctx.attachButtonSheen(btn,r)
+		local tl=ctx.lbl(btn,ctx.tr(text),UDim2.new(1,-16,1,0),UDim2.fromOffset(8,0),ctx.C.TXT,ts,Enum.Font.GothamMedium,Enum.TextXAlignment.Center,z+2)
 		ctx.bindText(tl,text)
 
 		local function fire()
