@@ -127,6 +127,39 @@ function Onion:CreateWindow(opts)
 
 	local Win={}
 	local firstUserTab=nil
+	local finalized=false
+
+	local function finishInit()
+		if finalized or ctx.closing or not ctx.onion.Parent then return end
+		finalized=true
+		if not ctx.topBarApplied and ctx.applyTopBar then
+			ctx.applyTopBar({"Game","Time","FPS","MS"})
+		end
+		if not ctx.activeTab then
+			local defTab=ctx.opts.DefaultTab
+			if defTab~=nil then
+				if type(defTab)=="number" then
+					ctx.selectTabByIndex(defTab)
+				else
+					ctx.selectTab(defTab)
+				end
+			else
+				local target=firstUserTab or (ctx.infoTabKey and ctx.tabs[ctx.infoTabKey] and ctx.infoTabKey) or (ctx.settingsTabKey and ctx.tabs[ctx.settingsTabKey] and ctx.settingsTabKey)
+				if target then
+					ctx.selectTab(target)
+				else
+					ctx.showEmptyPage()
+				end
+			end
+		end
+		if ctx.configs and ctx.configs.runAuto then
+			ctx.configs.runAuto()
+		end
+		if ctx.topBar and ctx.topBar.Parent then
+			ctx.topBar.Visible=true
+		end
+		ctx.setMenuVisible(true)
+	end
 
 	function Win:LoadModule(path)
 		local p=tostring(path or ""):gsub("^/+","")
@@ -185,6 +218,9 @@ function Onion:CreateWindow(opts)
 		if ctx.buildSettingsTab then
 			ctx.buildSettingsTab(sOpts)
 		end
+		if not finalized then
+			task.defer(finishInit)
+		end
 	end
 
 	function Win:SelectTab(val)
@@ -223,29 +259,11 @@ function Onion:CreateWindow(opts)
 		return ctx.configs.delete(name)
 	end
 
-	task.defer(function()
-		if not ctx.activeTab then
-			local defTab=ctx.opts.DefaultTab
-			if defTab~=nil then
-				if type(defTab)=="number" then
-					ctx.selectTabByIndex(defTab)
-				else
-					ctx.selectTab(defTab)
-				end
-			else
-				local target=firstUserTab or (ctx.infoTabKey and ctx.tabs[ctx.infoTabKey] and ctx.infoTabKey) or (ctx.settingsTabKey and ctx.tabs[ctx.settingsTabKey] and ctx.settingsTabKey)
-				if target then
-					ctx.selectTab(target)
-				else
-					ctx.showEmptyPage()
-				end
-			end
-		end
-		if ctx.configs and ctx.configs.runAuto then
-			ctx.configs.runAuto()
-		end
-		ctx.setMenuVisible(true)
-	end)
+	if ctx.opts.SettingsTab~=false then
+		task.defer(finishInit)
+	else
+		task.delay(2,finishInit)
+	end
 
 	return Win
 end
