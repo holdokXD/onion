@@ -647,7 +647,8 @@ return function(ctx)
 		for _,t in pairs(tabs) do
 			t.page.Visible=false
 			t.page.Position=UDim2.fromScale(0,0)
-			tw(t.btn,.2,{TextColor3=Color3.fromRGB(122,122,130)},Enum.EasingStyle.Quad)
+			tw(t.txt,.2,{TextColor3=Color3.fromRGB(122,122,130)},Enum.EasingStyle.Quad)
+			if t.icon then tw(t.icon,.2,{ImageColor3=Color3.fromRGB(122,122,130)},Enum.EasingStyle.Quad) end
 		end
 		emptyPage.Visible=true
 	end
@@ -676,7 +677,9 @@ return function(ctx)
 
 		for k,t in pairs(tabs) do
 			local on=k==key
-			tw(t.btn,.2,{TextColor3=on and Color3.fromRGB(236,236,242) or Color3.fromRGB(122,122,130)},Enum.EasingStyle.Quad)
+			local col=on and Color3.fromRGB(236,236,242) or Color3.fromRGB(122,122,130)
+			tw(t.txt,.2,{TextColor3=col},Enum.EasingStyle.Quad)
+			if t.icon then tw(t.icon,.2,{ImageColor3=col},Enum.EasingStyle.Quad) end
 			if k~=key and (not prev or k~=prev.key) then
 				t.page.Visible=false
 				t.page.Position=UDim2.fromScale(0,0)
@@ -719,20 +722,39 @@ return function(ctx)
 		end
 	end
 
-	function ctx.createTab(name,isSettings)
+	function ctx.createTab(name,isSettings,iconArg)
 		local key=rawKey(name)
+		local iconSpec=iconArg or (type(name)=="table" and (name.icon or name[3]))
+		local iconUrl=ctx.resolveIcon(iconSpec)
+
 		local btn=mk("TextButton",sidebar,{
 			Size=UDim2.new(1,0,0,32),
 			BackgroundTransparency=1,
 			BorderSizePixel=0,
-			Text=tr(name),
-			TextColor3=Color3.fromRGB(122,122,130),
-			TextSize=12,
-			Font=Enum.Font.GothamMedium,
+			Text="",
 			AutoButtonColor=false,
 			ZIndex=6
 		})
-		bindText(btn,name)
+
+		local iconImg=nil
+		local txtLbl
+		if iconUrl then
+			iconImg=mk("ImageLabel",btn,{
+				AnchorPoint=Vector2.new(0,.5),
+				Position=UDim2.new(0,8,.5,0),
+				Size=UDim2.fromOffset(13,13),
+				BackgroundTransparency=1,
+				Image="",
+				ImageColor3=Color3.fromRGB(122,122,130),
+				ScaleType=Enum.ScaleType.Fit,
+				ZIndex=7
+			})
+			ctx.loadCustomImg(iconImg,iconUrl,"tab_"..key)
+			txtLbl=lbl(btn,tr(name),UDim2.new(1,-34,1,0),UDim2.fromOffset(25,0),Color3.fromRGB(122,122,130),11,Enum.Font.GothamMedium,Enum.TextXAlignment.Left,7)
+		else
+			txtLbl=lbl(btn,tr(name),UDim2.new(1,-14,1,0),UDim2.fromOffset(4,0),Color3.fromRGB(122,122,130),12,Enum.Font.GothamMedium,Enum.TextXAlignment.Center,7)
+		end
+		bindText(txtLbl,name)
 
 		local page=mk("Frame",pagesHolder,{
 			Name=key,
@@ -741,11 +763,21 @@ return function(ctx)
 			Visible=false,
 			ZIndex=5
 		})
-		btn.MouseEnter:Connect(function() if ctx.activeTab~=key then tw(btn,.15,{TextColor3=Color3.fromRGB(196,196,204)},Enum.EasingStyle.Quad) end end)
-		btn.MouseLeave:Connect(function() if ctx.activeTab~=key then tw(btn,.15,{TextColor3=Color3.fromRGB(122,122,130)},Enum.EasingStyle.Quad) end end)
+		btn.MouseEnter:Connect(function()
+			if ctx.activeTab~=key then
+				tw(txtLbl,.15,{TextColor3=Color3.fromRGB(196,196,204)},Enum.EasingStyle.Quad)
+				if iconImg then tw(iconImg,.15,{ImageColor3=Color3.fromRGB(196,196,204)},Enum.EasingStyle.Quad) end
+			end
+		end)
+		btn.MouseLeave:Connect(function()
+			if ctx.activeTab~=key then
+				tw(txtLbl,.15,{TextColor3=Color3.fromRGB(122,122,130)},Enum.EasingStyle.Quad)
+				if iconImg then tw(iconImg,.15,{ImageColor3=Color3.fromRGB(122,122,130)},Enum.EasingStyle.Quad) end
+			end
+		end)
 		btn.Activated:Connect(function() ctx.selectTab(key) end)
 
-		local t={key=key,label=name,order=1,btn=btn,page=page}
+		local t={key=key,label=name,order=1,btn=btn,txt=txtLbl,icon=iconImg,page=page}
 		tabs[key]=t
 		if isSettings then
 			settingsTab=t
