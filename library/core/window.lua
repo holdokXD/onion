@@ -632,11 +632,13 @@ return function(ctx)
 			t.order=i
 			t.btn.Position=UDim2.fromOffset(0,(i-1)*38)
 			if anyIcon then
-				t.txt.Position=UDim2.fromOffset(25,0)
-				t.txt.Size=UDim2.new(1,-36,1,0)
+				t.txt.Position=UDim2.fromOffset(29,0)
+				t.txt.Size=UDim2.new(1,-40,1,0)
+				t.txt.TextXAlignment=Enum.TextXAlignment.Left
 			else
 				t.txt.Position=UDim2.fromOffset(4,0)
 				t.txt.Size=UDim2.new(1,-14,1,0)
+				t.txt.TextXAlignment=Enum.TextXAlignment.Center
 			end
 		end
 		if ctx.activeTab and tabs[ctx.activeTab] then
@@ -750,7 +752,7 @@ return function(ctx)
 		if type(iconSpec)=="string" and iconSpec~="" then
 			iconImg=mk("ImageLabel",btn,{
 				AnchorPoint=Vector2.new(0,.5),
-				Position=UDim2.new(0,9,.5,0),
+				Position=UDim2.new(0,8,.5,0),
 				Size=UDim2.fromOffset(14,14),
 				BackgroundTransparency=1,
 				Image="",
@@ -761,7 +763,7 @@ return function(ctx)
 			ctx.applyIcon(iconImg,iconSpec,"tab_"..key)
 		end
 
-		local txtLbl=lbl(btn,tr(name),UDim2.new(1,-36,1,0),UDim2.fromOffset(25,0),Color3.fromRGB(122,122,130),12,Enum.Font.GothamMedium,Enum.TextXAlignment.Center,7)
+		local txtLbl=lbl(btn,tr(name),UDim2.new(1,-40,1,0),UDim2.fromOffset(29,0),Color3.fromRGB(122,122,130),12,Enum.Font.GothamMedium,Enum.TextXAlignment.Left,7)
 		bindText(txtLbl,name)
 
 		local page=mk("Frame",pagesHolder,{
