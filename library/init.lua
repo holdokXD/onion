@@ -16,6 +16,7 @@ local FILES={
 	"core/configs.lua",
 	"tabs/info.lua",
 	"tabs/settings.lua",
+	"core/welcome.lua",
 	"core/api.lua"
 }
 
@@ -128,9 +129,13 @@ function Onion:CreateWindow(opts)
 	local Win={}
 	local firstUserTab=nil
 	local finalized=false
+	local readyToShow=false
+	local welcomeDone=not (ctx.opts.Welcome and ctx.opts.Welcome~=false)
+	local chosenWelcomeLang=nil
 
 	local function finishInit()
-		if finalized or ctx.closing or not ctx.onion.Parent then return end
+		readyToShow=true
+		if finalized or not welcomeDone or ctx.closing or not ctx.onion.Parent then return end
 		finalized=true
 		if not ctx.topBarApplied and ctx.applyTopBar then
 			ctx.applyTopBar({"Game","Time","FPS","MS"})
@@ -155,10 +160,30 @@ function Onion:CreateWindow(opts)
 		if ctx.configs and ctx.configs.runAuto then
 			ctx.configs.runAuto()
 		end
+		if chosenWelcomeLang then
+			if ctx.setLang then
+				ctx.setLang(chosenWelcomeLang)
+			else
+				ctx.lang=chosenWelcomeLang
+				if ctx.refreshLang then ctx.refreshLang() end
+			end
+		end
 		if ctx.topBar and ctx.topBar.Parent then
 			ctx.topBar.Visible=true
 		end
 		ctx.setMenuVisible(true)
+	end
+
+	if not welcomeDone and ctx.showWelcome then
+		ctx.showWelcome(ctx.opts.Welcome,function(pickedLang)
+			chosenWelcomeLang=pickedLang
+			welcomeDone=true
+			if readyToShow then
+				finishInit()
+			end
+		end)
+	else
+		welcomeDone=true
 	end
 
 	function Win:LoadModule(path)
