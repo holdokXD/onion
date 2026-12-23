@@ -2,6 +2,7 @@ return function(ctx)
 	local mk,tw,round,strokeOf,addSoftGlow,lbl,addScrollFade,fadeOutTree=ctx.mk,ctx.tw,ctx.round,ctx.strokeOf,ctx.addSoftGlow,ctx.lbl,ctx.addScrollFade,ctx.fadeOutTree
 	local K,C,S,player=ctx.K,ctx.C,ctx.S,ctx.player
 	local tr,bindText,rawKey,lowerU,matchQuery=ctx.tr,ctx.bindText,ctx.rawKey,ctx.lowerU,ctx.matchQuery
+	local Stats=game:GetService("Stats")
 
 	local menuW,menuH=500,300
 	local menuBackdrop=mk("Frame",ctx.gui,{
@@ -34,7 +35,7 @@ return function(ctx)
 
 	local topItems={}
 	ctx.topItems=topItems
-	local gameLbl,timeLbl,fpsLbl
+	local gameLbl,timeLbl,fpsLbl,msLbl
 	do
 		local topContent=mk("Frame",topBar,{
 			Size=UDim2.fromOffset(0,32),
@@ -97,10 +98,10 @@ return function(ctx)
 			topItems[key]={wrap=wrap,lbl=t}
 			return t
 		end
-		addTopItem("Nick",2,player.DisplayName,false)
-		gameLbl=addTopItem("Game",3,"...",true)
-		timeLbl=addTopItem("Time",4,"00:00:00",true,54)
-		fpsLbl=addTopItem("FPS",5,"60 FPS",true,46)
+		gameLbl=addTopItem("Game",2,"...",true)
+		timeLbl=addTopItem("Time",3,"00:00:00",true,54)
+		fpsLbl=addTopItem("FPS",4,"60 FPS",true,46)
+		msLbl=addTopItem("MS",5,"0 ms",true,42)
 	end
 
 	local menuX,menuY
@@ -463,6 +464,20 @@ return function(ctx)
 		end
 	end)
 
+	local function getPing()
+		local ok,val=pcall(function()
+			return Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+		end)
+		if ok and type(val)=="number" then
+			return math.floor(val+.5)
+		end
+		local ok2,val2=pcall(player.GetNetworkPing,player)
+		if ok2 and type(val2)=="number" then
+			return math.floor(val2*1000+.5)
+		end
+		return 0
+	end
+
 	do
 		local frames,lastFps=0,os.clock()
 		ctx.regConn(S.RS.RenderStepped:Connect(function()
@@ -474,6 +489,7 @@ return function(ctx)
 			local now=os.clock()
 			if now-lastFps>=.4 then
 				fpsLbl.Text=math.floor(frames/(now-lastFps)+.5).." FPS"
+				msLbl.Text=getPing().." ms"
 				frames,lastFps=0,now
 			end
 		end))
