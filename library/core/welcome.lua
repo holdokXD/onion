@@ -1,89 +1,145 @@
 return function(ctx)
-	local mk,tw,round,strokeOf,lbl,addScrollFade,attachButtonSheen=ctx.mk,ctx.tw,ctx.round,ctx.strokeOf,ctx.lbl,ctx.addScrollFade,ctx.attachButtonSheen
+	local mk,tw,round,strokeOf,lbl,addScrollFade,attachButtonSheen,fadeOutTree=ctx.mk,ctx.tw,ctx.round,ctx.strokeOf,ctx.lbl,ctx.addScrollFade,ctx.attachButtonSheen,ctx.fadeOutTree
 	local K,C,S=ctx.K,ctx.C,ctx.S
 	local tr,bindText=ctx.tr,ctx.bindText
 	local vec2,udim2,rgb=Vector2.new,UDim2.new,Color3.fromRGB
-	local cos,sin,atan2,deg,clamp=math.cos,math.sin,math.atan2,math.deg,math.clamp
+	local cos,sin,atan2,deg,clamp,floor=math.cos,math.sin,math.atan2,math.deg,math.clamp,math.floor
+
+	local SHORT_SOCIAL={
+		telegram="Telegram",
+		youtube="YouTube",
+		discord="Discord",
+		vk="VK",
+		tiktok="TikTok",
+		github="GitHub"
+	}
+
+	local function getSocialName(s)
+		if s.shortTitle then return s.shortTitle end
+		local k=type(s.key)=="string" and s.key:lower() or ""
+		if SHORT_SOCIAL[k] then return SHORT_SOCIAL[k] end
+		local t=tostring(s.title or s.handle or "")
+		local tl=t:lower()
+		if tl:find("telegram") then return "Telegram" end
+		if tl:find("youtube") then return "YouTube" end
+		if tl:find("discord") then return "Discord" end
+		return t
+	end
 
 	local function attachParticles(parentContainer,baseZIndex)
-		local NUM_NODES,MAX_DIST,nodes,linesPool,rng=38,85,{},{},Random.new()
+		local NUM_NODES,MAX_DIST,MAX_LINES=60,140,150
+		local nodes,linesPool,rng={},{},Random.new()
 		baseZIndex=baseZIndex or parentContainer.ZIndex
 
+		local lastW,lastH=parentContainer.AbsoluteSize.X,parentContainer.AbsoluteSize.Y
+		if lastW<=0 or lastH<=0 then
+			local vp=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or vec2(1280,720)
+			lastW,lastH=vp.X,vp.Y
+		end
+
 		for i=1,NUM_NODES do
-			local sz=rng:NextNumber(1.5,3)
+			local sz=rng:NextInteger(2,3)
 			local dot=mk("Frame",parentContainer,{
 				Size=udim2(0,sz,0,sz),
 				AnchorPoint=vec2(.5,.5),
-				BackgroundColor3=rgb(255,255,255),
+				BackgroundColor3=rgb(245,248,255),
 				BackgroundTransparency=1,
 				BorderSizePixel=0,
-				ZIndex=baseZIndex
+				Active=false,
+				ZIndex=baseZIndex+1
 			})
 			mk("UICorner",dot,{CornerRadius=UDim.new(1,0)})
-			local speed,angle=rng:NextNumber(14,32),rng:NextNumber(0,math.pi*2)
+			local speed,angle=rng:NextNumber(12,26),rng:NextNumber(0,math.pi*2)
 			nodes[i]={
 				frame=dot,
-				pos=vec2(rng:NextNumber(0,1),rng:NextNumber(0,1)),
-				vel=vec2(cos(angle)*speed,sin(angle)*speed),
-				maxAlpha=rng:NextNumber(.35,.8),
-				offset=rng:NextNumber(0,50),
-				spd=rng:NextNumber(2,5),
-				screenPos=vec2(0,0)
+				x=rng:NextNumber(0,lastW),
+				y=rng:NextNumber(0,lastH),
+				vx=cos(angle)*speed,
+				vy=sin(angle)*speed,
+				alpha=rng:NextNumber(.35,.72)
 			}
 		end
 
-		local function getLine(idx)
-			if not linesPool[idx] then
-				linesPool[idx]=mk("Frame",parentContainer,{
-					AnchorPoint=vec2(.5,.5),
-					BackgroundColor3=rgb(220,230,255),
-					BorderSizePixel=0,
-					ZIndex=baseZIndex
-				})
-			end
-			return linesPool[idx]
+		for i=1,MAX_LINES do
+			linesPool[i]=mk("Frame",parentContainer,{
+				AnchorPoint=vec2(.5,.5),
+				BackgroundColor3=rgb(215,225,255),
+				BackgroundTransparency=1,
+				BorderSizePixel=0,
+				Active=false,
+				Visible=false,
+				ZIndex=baseZIndex
+			})
 		end
 
-		local globalFade,timeAcc,isDestroyed,conn=1,0,false,nil
+		local globalFade,isDestroyed,conn=1,false,nil
 		conn=S.RS.RenderStepped:Connect(function(dt)
 			if isDestroyed or not parentContainer.Parent then
 				if conn then conn:Disconnect() end
 				return
 			end
-			timeAcc+=dt
+			dt=math.min(dt,0.05)
 			local w,h=parentContainer.AbsoluteSize.X,parentContainer.AbsoluteSize.Y
 			if w<=0 or h<=0 then return end
 
-			for i=1,#nodes do
+			if w~=lastW or h~=lastH then
+				local sx,sy=w/lastW,h/lastH
+				for i=1,NUM_NODES do
+					local n=nodes[i]
+					n.x=clamp(n.x*sx,0,w)
+					n.y=clamp(n.y*sy,0,h)
+				end
+				lastW,lastH=w,h
+			end
+
+			for i=1,NUM_NODES do
 				local n=nodes[i]
-				local px,py=n.pos.X*w+n.vel.X*dt,n.pos.Y*h+n.vel.Y*dt
-				if px<0 or px>w then n.vel=vec2(-n.vel.X,n.vel.Y) px=clamp(px,0,w) end
-				if py<0 or py>h then n.vel=vec2(n.vel.X,-n.vel.Y) py=clamp(py,0,h) end
-				n.pos,n.screenPos=vec2(px/w,py/h),vec2(px,py)
-				n.frame.Position=udim2(0,px,0,py)
-				n.frame.BackgroundTransparency=1-(n.maxAlpha*(.6+((sin(timeAcc*n.spd+n.offset)+1)/2)*.4)*globalFade)
+				local nx,ny=n.x+n.vx*dt,n.y+n.vy*dt
+				if nx<=0 then
+					nx=0
+					n.vx=math.abs(n.vx)
+				elseif nx>=w then
+					nx=w
+					n.vx=-math.abs(n.vx)
+				end
+				if ny<=0 then
+					ny=0
+					n.vy=math.abs(n.vy)
+				elseif ny>=h then
+					ny=h
+					n.vy=-math.abs(n.vy)
+				end
+				n.x,n.y=nx,ny
+				n.frame.Position=udim2(0,floor(nx+.5),0,floor(ny+.5))
+				n.frame.BackgroundTransparency=1-(n.alpha*globalFade)
 			end
 
 			local lineIdx=0
-			for i=1,#nodes do
-				local p1=nodes[i].screenPos
-				for j=i+1,#nodes do
-					local p2=nodes[j].screenPos
-					local diff=p2-p1
-					local dist=diff.Magnitude
-					if dist<MAX_DIST then
+			local maxDistSq=MAX_DIST*MAX_DIST
+			for i=1,NUM_NODES do
+				local n1=nodes[i]
+				local x1,y1=n1.x,n1.y
+				for j=i+1,NUM_NODES do
+					if lineIdx>=MAX_LINES then break end
+					local n2=nodes[j]
+					local dx,dy=n2.x-x1,n2.y-y1
+					local distSq=dx*dx+dy*dy
+					if distSq>16 and distSq<maxDistSq then
+						local dist=math.sqrt(distSq)
 						lineIdx+=1
-						local line=getLine(lineIdx)
-						line.Size=udim2(0,dist,0,1)
-						line.Position=udim2(0,(p1.X+p2.X)/2,0,(p1.Y+p2.Y)/2)
-						line.Rotation=deg(atan2(diff.Y,diff.X))
-						line.BackgroundTransparency=1-((1-(dist/MAX_DIST))*.25*globalFade)
+						local line=linesPool[lineIdx]
+						line.Size=udim2(0,floor(dist+.5),0,1)
+						line.Position=udim2(0,floor((x1+n2.x)*.5+.5),0,floor((y1+n2.y)*.5+.5))
+						line.Rotation=deg(atan2(dy,dx))
+						line.BackgroundTransparency=1-((1-(dist/MAX_DIST))*.32*globalFade)
 						line.Visible=true
 					end
 				end
+				if lineIdx>=MAX_LINES then break end
 			end
-			for k=lineIdx+1,#linesPool do
-				linesPool[k].Visible=false
+			for k=lineIdx+1,MAX_LINES do
+				local line=linesPool[k]
+				if line.Visible then line.Visible=false end
 			end
 		end)
 
@@ -121,15 +177,14 @@ return function(ctx)
 
 		local particles=wOpts.Particles~=false and attachParticles(backdrop,2) or nil
 
-		local uiCanvas=mk("CanvasGroup",backdrop,{
+		local uiLayer=mk("Frame",backdrop,{
 			Size=UDim2.fromScale(1,1),
 			BackgroundTransparency=1,
-			GroupTransparency=1,
 			ZIndex=10
 		})
 
 		-- Top-right floating controls (EN/RU + Close)
-		local topControls=mk("Frame",uiCanvas,{
+		local topControls=mk("Frame",uiLayer,{
 			AnchorPoint=vec2(1,0),
 			Position=UDim2.new(1,-20,0,18),
 			Size=UDim2.fromOffset(110,28),
@@ -218,11 +273,11 @@ return function(ctx)
 		closeBtn.MouseEnter:Connect(function() tw(closeBtn,.15,{TextColor3=C.TXT},Enum.EasingStyle.Quad) end)
 		closeBtn.MouseLeave:Connect(function() tw(closeBtn,.15,{TextColor3=C.SUB},Enum.EasingStyle.Quad) end)
 
-		-- Center floating stack (no outer menu frame)
-		local vp=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(960,540)
+		-- Center floating stack (crisp, no CanvasGroup blur)
+		local vp=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or vec2(960,540)
 		local stackW=math.min(380,math.max(300,vp.X-36))
 
-		local centerStack=mk("Frame",uiCanvas,{
+		local centerStack=mk("Frame",uiLayer,{
 			AnchorPoint=vec2(.5,.5),
 			Position=UDim2.fromScale(.5,.5),
 			Size=UDim2.fromOffset(stackW,0),
@@ -319,7 +374,7 @@ return function(ctx)
 		local function finishWelcome()
 			if doneFlag then return end
 			doneFlag=true
-			tw(uiCanvas,.24,{GroupTransparency=1},Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+			fadeOutTree(uiLayer,.24)
 			tw(backdrop,.3,{BackgroundTransparency=1},Enum.EasingStyle.Quad,Enum.EasingDirection.In)
 			task.spawn(function()
 				local t0=os.clock()
@@ -360,30 +415,37 @@ return function(ctx)
 			local launchBtn=mk("TextButton",authWrap,{
 				LayoutOrder=1,
 				Size=UDim2.new(.72,0,0,38),
-				BackgroundColor3=C.ON,
+				BackgroundColor3=rgb(18,18,22),
+				BackgroundTransparency=.25,
 				BorderSizePixel=0,
 				Text="",
 				AutoButtonColor=false,
 				ZIndex=13
 			})
 			round(launchBtn,11)
+			local lStroke=strokeOf(launchBtn,rgb(58,58,70),1,.3)
 			attachButtonSheen(launchBtn,11)
+			launchBtn.MouseEnter:Connect(function() tw(lStroke,.15,{Color=rgb(110,110,128),Transparency=.15},Enum.EasingStyle.Quad) end)
+			launchBtn.MouseLeave:Connect(function() tw(lStroke,.15,{Color=rgb(58,58,70),Transparency=.3},Enum.EasingStyle.Quad) end)
 
-			local launchLbl=lbl(launchBtn,tr({"Launch","Запустить"}),UDim2.fromScale(1,1),UDim2.new(),Color3.new(1,1,1),13,Enum.Font.GothamBold,Enum.TextXAlignment.Center,15)
+			local launchLbl=lbl(launchBtn,tr({"Launch","Запустить"}),UDim2.fromScale(1,1),UDim2.new(),C.TXT,12,Enum.Font.GothamSemibold,Enum.TextXAlignment.Center,15)
 			bindText(launchLbl,{"Launch","Запустить"})
 
 			launchBtn.Activated:Connect(finishWelcome)
 		else
+			local idleBg=rgb(15,15,19)
+			local idleStroke=rgb(52,52,62)
+
 			local inputWrap=mk("Frame",authWrap,{
 				LayoutOrder=1,
 				Size=UDim2.new(1,0,0,38),
-				BackgroundColor3=rgb(15,15,19),
+				BackgroundColor3=idleBg,
 				BackgroundTransparency=.32,
 				BorderSizePixel=0,
 				ZIndex=13
 			})
 			round(inputWrap,11)
-			local inputStroke=strokeOf(inputWrap,rgb(52,52,62),1,.35)
+			local inputStroke=strokeOf(inputWrap,idleStroke,1,.35)
 
 			local keyFile=K.CFG_DIR.."/_key.txt"
 			local savedKey=""
@@ -411,8 +473,17 @@ return function(ctx)
 			})
 			bindText(keyBox,{"Enter key...","Введите ключ..."},"PlaceholderText")
 
-			keyBox.Focused:Connect(function() tw(inputStroke,.16,{Color=rgb(110,110,130),Transparency=.1},Enum.EasingStyle.Quad) end)
-			keyBox.FocusLost:Connect(function() tw(inputStroke,.16,{Color=rgb(52,52,62),Transparency=.35},Enum.EasingStyle.Quad) end)
+			local keyState="idle"
+			keyBox.Focused:Connect(function()
+				if keyState=="idle" then
+					tw(inputStroke,.16,{Color=rgb(110,110,130),Transparency=.1},Enum.EasingStyle.Quad)
+				end
+			end)
+			keyBox.FocusLost:Connect(function()
+				if keyState=="idle" then
+					tw(inputStroke,.16,{Color=idleStroke,Transparency=.35},Enum.EasingStyle.Quad)
+				end
+			end)
 
 			local hasGetKey=type(wOpts.KeyUrl)=="string" and wOpts.KeyUrl~=""
 			local btnsRow=mk("Frame",authWrap,{
@@ -423,36 +494,27 @@ return function(ctx)
 			})
 
 			local checkBtn=mk("TextButton",btnsRow,{
-				Size=hasGetKey and UDim2.new(.56,-4,1,0) or UDim2.fromScale(1,1),
-				BackgroundColor3=C.ON,
+				Size=hasGetKey and UDim2.new(.5,-4,1,0) or UDim2.fromScale(1,1),
+				BackgroundColor3=rgb(18,18,22),
+				BackgroundTransparency=.3,
 				BorderSizePixel=0,
 				Text="",
 				AutoButtonColor=false,
 				ZIndex=13
 			})
 			round(checkBtn,11)
+			local cStroke=strokeOf(checkBtn,rgb(52,52,62),1,.35)
 			attachButtonSheen(checkBtn,11)
+			checkBtn.MouseEnter:Connect(function() tw(cStroke,.15,{Color=rgb(100,100,118),Transparency=.15},Enum.EasingStyle.Quad) end)
+			checkBtn.MouseLeave:Connect(function() tw(cStroke,.15,{Color=rgb(52,52,62),Transparency=.35},Enum.EasingStyle.Quad) end)
 
-			local checkLbl=lbl(checkBtn,tr({"Check Key","Проверить ключ"}),UDim2.fromScale(1,1),UDim2.new(),Color3.new(1,1,1),12,Enum.Font.GothamBold,Enum.TextXAlignment.Center,15)
+			local checkLbl=lbl(checkBtn,tr({"Check Key","Проверить ключ"}),UDim2.fromScale(1,1),UDim2.new(),C.TXT,11,Enum.Font.GothamSemibold,Enum.TextXAlignment.Center,15)
 			bindText(checkLbl,{"Check Key","Проверить ключ"})
-
-			local statusLbl=mk("TextLabel",authWrap,{
-				LayoutOrder=3,
-				BackgroundTransparency=1,
-				Size=UDim2.new(1,0,0,14),
-				Text="",
-				TextColor3=rgb(235,88,88),
-				TextSize=10,
-				Font=Enum.Font.GothamMedium,
-				TextXAlignment=Enum.TextXAlignment.Center,
-				Visible=false,
-				ZIndex=13
-			})
 
 			if hasGetKey then
 				local getBtn=mk("TextButton",btnsRow,{
-					Position=UDim2.new(.56,4,0,0),
-					Size=UDim2.new(.44,-4,1,0),
+					Position=UDim2.new(.5,4,0,0),
+					Size=UDim2.new(.5,-4,1,0),
 					BackgroundColor3=rgb(18,18,22),
 					BackgroundTransparency=.3,
 					BorderSizePixel=0,
@@ -461,8 +523,10 @@ return function(ctx)
 					ZIndex=13
 				})
 				round(getBtn,11)
-				strokeOf(getBtn,rgb(52,52,62),1,.35)
+				local gStroke=strokeOf(getBtn,rgb(52,52,62),1,.35)
 				attachButtonSheen(getBtn,11)
+				getBtn.MouseEnter:Connect(function() tw(gStroke,.15,{Color=rgb(100,100,118),Transparency=.15},Enum.EasingStyle.Quad) end)
+				getBtn.MouseLeave:Connect(function() tw(gStroke,.15,{Color=rgb(52,52,62),Transparency=.35},Enum.EasingStyle.Quad) end)
 
 				local getLbl=lbl(getBtn,tr({"Get Key","Получить ключ"}),UDim2.fromScale(1,1),UDim2.new(),C.TXT,11,Enum.Font.GothamSemibold,Enum.TextXAlignment.Center,15)
 				bindText(getLbl,{"Get Key","Получить ключ"})
@@ -473,12 +537,11 @@ return function(ctx)
 						gSeq+=1
 						local seq=gSeq
 						getLbl.Text=tr({"Copied","Скопировано"})
-						statusLbl.Visible=true
-						statusLbl.TextColor3=C.ON
-						statusLbl.Text=tr({"Link copied","Ссылка скопирована"})
-						task.delay(1.4,function()
+						tw(gStroke,.14,{Color=C.ON,Transparency=.15},Enum.EasingStyle.Quad)
+						task.delay(1.3,function()
 							if seq==gSeq and getBtn.Parent then
 								getLbl.Text=tr({"Get Key","Получить ключ"})
+								tw(gStroke,.18,{Color=rgb(52,52,62),Transparency=.35},Enum.EasingStyle.Quad)
 							end
 						end)
 					end
@@ -504,26 +567,29 @@ return function(ctx)
 				return true
 			end
 
+			local errSeq=0
 			local function trySubmit()
 				local raw=keyBox.Text:gsub("^%s+",""):gsub("%s+$","")
 				if validateKey(raw) then
+					keyState="ok"
 					if wOpts.SaveKey~=false and ctx.hasFS and raw~="" then
 						ctx.ensureFolder(K.CFG_DIR)
 						pcall(writefile,keyFile,raw)
 					end
-					statusLbl.Visible=true
-					statusLbl.TextColor3=C.ON
-					statusLbl.Text=tr({"Access granted","Доступ разрешён"})
-					tw(inputStroke,.16,{Color=C.ON,Transparency=.1},Enum.EasingStyle.Quad)
-					task.delay(.22,finishWelcome)
+					tw(inputWrap,.18,{BackgroundColor3=rgb(20,58,30),BackgroundTransparency=.15},Enum.EasingStyle.Quad)
+					tw(inputStroke,.18,{Color=C.ON,Transparency=0},Enum.EasingStyle.Quad)
+					task.delay(.28,finishWelcome)
 				else
-					statusLbl.Visible=true
-					statusLbl.TextColor3=rgb(235,88,88)
-					statusLbl.Text=tr({"Invalid key","Неверный ключ"})
-					tw(inputStroke,.14,{Color=rgb(235,88,88),Transparency=.1},Enum.EasingStyle.Quad)
-					task.delay(.9,function()
-						if inputStroke.Parent then
-							tw(inputStroke,.2,{Color=rgb(52,52,62),Transparency=.35},Enum.EasingStyle.Quad)
+					keyState="err"
+					errSeq+=1
+					local seq=errSeq
+					tw(inputWrap,.14,{BackgroundColor3=rgb(64,18,22),BackgroundTransparency=.15},Enum.EasingStyle.Quad)
+					tw(inputStroke,.14,{Color=rgb(235,72,72),Transparency=0},Enum.EasingStyle.Quad)
+					task.delay(.85,function()
+						if seq==errSeq and keyState=="err" and inputWrap.Parent then
+							keyState="idle"
+							tw(inputWrap,.22,{BackgroundColor3=idleBg,BackgroundTransparency=.32},Enum.EasingStyle.Quad)
+							tw(inputStroke,.22,{Color=idleStroke,Transparency=.35},Enum.EasingStyle.Quad)
 						end
 					end)
 				end
@@ -535,7 +601,7 @@ return function(ctx)
 			end)
 		end
 
-		-- 3. Floating Social Pills
+		-- 3. Floating Social Pills (fixed width so "Copied" never resizes)
 		local socialsList=wOpts.Socials or ctx.opts.Socials or {
 			{
 				key="telegram",
@@ -575,10 +641,10 @@ return function(ctx)
 			})
 
 			for idx,s in ipairs(socialsList) do
+				local shortName=getSocialName(s)
 				local pill=mk("TextButton",socRow,{
 					LayoutOrder=idx,
-					Size=UDim2.fromOffset(0,32),
-					AutomaticSize=Enum.AutomaticSize.X,
+					Size=UDim2.fromOffset(124,32),
 					BackgroundColor3=rgb(16,16,20),
 					BackgroundTransparency=.35,
 					BorderSizePixel=0,
@@ -591,14 +657,13 @@ return function(ctx)
 				attachButtonSheen(pill,16)
 
 				local inner=mk("Frame",pill,{
-					Size=UDim2.fromOffset(0,32),
-					AutomaticSize=Enum.AutomaticSize.X,
+					Size=UDim2.fromScale(1,1),
 					BackgroundTransparency=1,
 					ZIndex=14
 				})
-				mk("UIPadding",inner,{PaddingLeft=UDim.new(0,8),PaddingRight=UDim.new(0,12)})
 				mk("UIListLayout",inner,{
 					FillDirection=Enum.FillDirection.Horizontal,
+					HorizontalAlignment=Enum.HorizontalAlignment.Center,
 					VerticalAlignment=Enum.VerticalAlignment.Center,
 					Padding=UDim.new(0,7),
 					SortOrder=Enum.SortOrder.LayoutOrder
@@ -640,7 +705,7 @@ return function(ctx)
 					BackgroundTransparency=1,
 					Size=UDim2.fromOffset(0,32),
 					AutomaticSize=Enum.AutomaticSize.X,
-					Text=s.title or s.handle or "",
+					Text=shortName,
 					TextColor3=rgb(218,218,226),
 					TextSize=11,
 					Font=Enum.Font.GothamMedium,
@@ -663,7 +728,7 @@ return function(ctx)
 						tw(pStroke,.14,{Color=C.ON,Transparency=.15},Enum.EasingStyle.Quad)
 						task.delay(1.2,function()
 							if seq==cSeq and pill.Parent then
-								pillLbl.Text=s.title or s.handle or ""
+								pillLbl.Text=shortName
 								tw(pStroke,.18,{Color=rgb(48,48,58),Transparency=.4},Enum.EasingStyle.Quad)
 							end
 						end)
@@ -751,7 +816,5 @@ return function(ctx)
 				bindText(dL,entry.text)
 			end
 		end
-
-		tw(uiCanvas,.3,{GroupTransparency=0},Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 	end
 end
