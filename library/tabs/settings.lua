@@ -20,12 +20,7 @@ return function(ctx)
 		ctx.notifyList.HorizontalAlignment=ctx.notifyAligns[defNotify] or Enum.HorizontalAlignment.Center
 
 		local defTopBar=type(s.TopBarItems)=="table" and s.TopBarItems or {"Game","Time","FPS","MS"}
-		local function applyTopBar(list)
-			local on={}
-			for _,k in ipairs(list) do on[k]=true end
-			for k,v in pairs(ctx.topItems) do v.wrap.Visible=on[k]==true end
-		end
-		applyTopBar(defTopBar)
+		ctx.applyTopBar(defTopBar)
 
 		local defBinds=s.EnableBinds==true
 		ctx.bindsCfg.enabled=defBinds
@@ -41,7 +36,7 @@ return function(ctx)
 			ctx.notifyList.HorizontalAlignment=ctx.notifyAligns[v] or Enum.HorizontalAlignment.Center
 			ctx.notify(tr("Notify: ")..tr(v),2)
 		end)
-		secInterface:AddDropdown("Top Bar Items",{"Game","Time","FPS","MS"},defTopBar,true,applyTopBar)
+		secInterface:AddDropdown("Top Bar Items",{"Game","Time","FPS","MS"},defTopBar,true,ctx.applyTopBar)
 
 		local secBinds=ctx.attachElements(sSec(sLeft,"Binds"))
 		local enableBindsTgl=secBinds:AddToggle("Enable Binds",defBinds,function(v)
