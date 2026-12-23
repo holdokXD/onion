@@ -5,7 +5,8 @@ return function(ctx)
 		s=type(s)=="table" and s or {}
 
 		local tabName=s.Name or "Settings"
-		local settingsPage=ctx.createTab(tabName,true)
+		local tabIcon=s.Icon or (type(tabName)=="table" and (tabName.icon or tabName[3])) or "settings"
+		local settingsPage=ctx.createTab(tabName,true,tabIcon)
 		ctx.settingsTabKey=ctx.rawKey(tabName)
 		local sLeft,sRight,sSec=ctx.createColumns(settingsPage)
 		local tr=ctx.tr
