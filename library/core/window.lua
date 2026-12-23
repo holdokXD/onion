@@ -624,9 +624,24 @@ return function(ctx)
 	ctx.activeTab=nil
 
 	local function layoutTabs()
+		local anyIcon=false
+		for _,t in ipairs(tabOrder) do
+			if t.icon then anyIcon=true break end
+		end
 		for i,t in ipairs(tabOrder) do
 			t.order=i
 			t.btn.Position=UDim2.fromOffset(0,(i-1)*38)
+			if anyIcon then
+				t.txt.Position=UDim2.fromOffset(25,0)
+				t.txt.Size=UDim2.new(1,-34,1,0)
+				t.txt.TextXAlignment=Enum.TextXAlignment.Left
+				t.txt.TextSize=11
+			else
+				t.txt.Position=UDim2.fromOffset(4,0)
+				t.txt.Size=UDim2.new(1,-14,1,0)
+				t.txt.TextXAlignment=Enum.TextXAlignment.Center
+				t.txt.TextSize=12
+			end
 		end
 		if ctx.activeTab and tabs[ctx.activeTab] then
 			tabHighlight.Position=UDim2.fromOffset(0,(tabs[ctx.activeTab].order-1)*38)
@@ -725,7 +740,6 @@ return function(ctx)
 	function ctx.createTab(name,isSettings,iconArg)
 		local key=rawKey(name)
 		local iconSpec=iconArg or (type(name)=="table" and (name.icon or name[3]))
-		local iconUrl=ctx.resolveIcon(iconSpec)
 
 		local btn=mk("TextButton",sidebar,{
 			Size=UDim2.new(1,0,0,32),
@@ -737,8 +751,7 @@ return function(ctx)
 		})
 
 		local iconImg=nil
-		local txtLbl
-		if iconUrl then
+		if type(iconSpec)=="string" and iconSpec~="" then
 			iconImg=mk("ImageLabel",btn,{
 				AnchorPoint=Vector2.new(0,.5),
 				Position=UDim2.new(0,8,.5,0),
@@ -749,11 +762,10 @@ return function(ctx)
 				ScaleType=Enum.ScaleType.Fit,
 				ZIndex=7
 			})
-			ctx.loadCustomImg(iconImg,iconUrl,"tab_"..key)
-			txtLbl=lbl(btn,tr(name),UDim2.new(1,-34,1,0),UDim2.fromOffset(25,0),Color3.fromRGB(122,122,130),11,Enum.Font.GothamMedium,Enum.TextXAlignment.Left,7)
-		else
-			txtLbl=lbl(btn,tr(name),UDim2.new(1,-14,1,0),UDim2.fromOffset(4,0),Color3.fromRGB(122,122,130),12,Enum.Font.GothamMedium,Enum.TextXAlignment.Center,7)
+			ctx.applyIcon(iconImg,iconSpec,"tab_"..key)
 		end
+
+		local txtLbl=lbl(btn,tr(name),UDim2.new(1,-34,1,0),UDim2.fromOffset(25,0),Color3.fromRGB(122,122,130),11,Enum.Font.GothamMedium,Enum.TextXAlignment.Left,7)
 		bindText(txtLbl,name)
 
 		local page=mk("Frame",pagesHolder,{
