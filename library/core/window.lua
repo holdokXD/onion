@@ -27,6 +27,7 @@ return function(ctx)
 		BorderSizePixel=0,
 		Text="",
 		AutoButtonColor=false,
+		Visible=false,
 		ZIndex=20
 	})
 	round(topBar,16)
@@ -35,6 +36,7 @@ return function(ctx)
 
 	local topItems={}
 	ctx.topItems=topItems
+	ctx.topBarApplied=false
 	local gameLbl,timeLbl,fpsLbl,msLbl
 	do
 		local topContent=mk("Frame",topBar,{
@@ -67,7 +69,7 @@ return function(ctx)
 				BackgroundTransparency=1,
 				Size=UDim2.fromOffset(0,20),
 				AutomaticSize=Enum.AutomaticSize.X,
-				Visible=vis~=false,
+				Visible=vis==true,
 				ZIndex=22
 			})
 			mk("UIListLayout",wrap,{
@@ -98,10 +100,21 @@ return function(ctx)
 			topItems[key]={wrap=wrap,lbl=t}
 			return t
 		end
-		gameLbl=addTopItem("Game",2,"...",true)
-		timeLbl=addTopItem("Time",3,"00:00:00",true,54)
-		fpsLbl=addTopItem("FPS",4,"60 FPS",true,46)
-		msLbl=addTopItem("MS",5,"0 ms",true,42)
+		gameLbl=addTopItem("Game",2,"...",false)
+		timeLbl=addTopItem("Time",3,"00:00:00",false,54)
+		fpsLbl=addTopItem("FPS",4,"60 FPS",false,46)
+		msLbl=addTopItem("MS",5,"0 ms",false,42)
+	end
+
+	function ctx.applyTopBar(list)
+		ctx.topBarApplied=true
+		local on={}
+		if type(list)=="table" then
+			for _,k in ipairs(list) do on[k]=true end
+		end
+		for k,v in pairs(topItems) do
+			v.wrap.Visible=on[k]==true
+		end
 	end
 
 	local menuX,menuY
