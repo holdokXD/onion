@@ -79,7 +79,6 @@ return function(ctx)
 			TextSize=12,
 			Font=Enum.Font.GothamSemibold,
 			TextXAlignment=Enum.TextXAlignment.Left,
-			TextTruncate=Enum.TextTruncate.AtEnd,
 			ZIndex=7
 		})
 
@@ -93,7 +92,6 @@ return function(ctx)
 			TextSize=10,
 			Font=Enum.Font.GothamMedium,
 			TextXAlignment=Enum.TextXAlignment.Left,
-			TextTruncate=Enum.TextTruncate.AtEnd,
 			ZIndex=7
 		})
 
