@@ -57,6 +57,33 @@ return function(ctx)
 	}
 	ctx.K=K
 
+	ctx.ICONS={
+		home="rbxassetid://10723407389",
+		main="rbxassetid://10723407389",
+		info="rbxassetid://10723415903",
+		eye="rbxassetid://10723346959",
+		visual="rbxassetid://10723346959",
+		esp="rbxassetid://10723346959",
+		eye_off="rbxassetid://10723346871",
+		settings="rbxassetid://10734950309",
+		config="rbxassetid://10734950309",
+		user="rbxassetid://10747373176",
+		shield="rbxassetid://10734951847",
+		palette="rbxassetid://10734910430",
+		search="rbxassetid://10734943674",
+		pencil="rbxassetid://10734919691",
+		send="rbxassetid://10734943902",
+		youtube="rbxassetid://10747384394"
+	}
+
+	function ctx.resolveIcon(v)
+		if type(v)~="string" or v=="" then return nil end
+		if v:match("^rbxassetid://") or v:match("^rbxasset://") or v:match("^https?://") then
+			return v
+		end
+		return ctx.ICONS[v:lower()]
+	end
+
 	ctx.isCreator=K.CREATORS[player.Name]==true
 	ctx.hasFS=type(writefile)=="function" and type(readfile)=="function" and type(isfile)=="function" and type(listfiles)=="function" and type(isfolder)=="function" and type(makefolder)=="function"
 	ctx.getAsset=type(getcustomasset)=="function" and getcustomasset or (type(getsynasset)=="function" and getsynasset)
