@@ -187,7 +187,7 @@ return function(ctx)
 
 	mk("Frame",menuGroup,{
 		Size=UDim2.new(0,1,1,-28),
-		Position=UDim2.new(1,-112,0,14),
+		Position=UDim2.new(1,-126,0,14),
 		BackgroundColor3=Color3.fromRGB(30,30,34),
 		BorderSizePixel=0,
 		ZIndex=4
@@ -195,8 +195,8 @@ return function(ctx)
 
 	local sidebar=mk("Frame",menuGroup,{
 		Name="Sidebar",
-		Size=UDim2.new(0,92,1,-56),
-		Position=UDim2.new(1,-102,0,42),
+		Size=UDim2.new(0,106,1,-56),
+		Position=UDim2.new(1,-116,0,42),
 		BackgroundTransparency=1,
 		ZIndex=4
 	})
@@ -226,7 +226,7 @@ return function(ctx)
 		local searchBar=mk("Frame",menuGroup,{
 			Name="SearchBar",
 			Position=UDim2.fromOffset(14,14),
-			Size=UDim2.new(1,-136,0,30),
+			Size=UDim2.new(1,-150,0,30),
 			BackgroundColor3=Color3.fromRGB(15,15,18),
 			BorderSizePixel=0,
 			ZIndex=7
@@ -278,7 +278,7 @@ return function(ctx)
 	end
 
 	mk("Frame",menuGroup,{
-		Size=UDim2.new(1,-136,0,1),
+		Size=UDim2.new(1,-150,0,1),
 		Position=UDim2.fromOffset(14,51),
 		BackgroundColor3=Color3.fromRGB(30,30,34),
 		BorderSizePixel=0,
@@ -287,7 +287,7 @@ return function(ctx)
 
 	local pagesHolder=mk("Frame",menuGroup,{
 		Name="Pages",
-		Size=UDim2.new(1,-136,1,-72),
+		Size=UDim2.new(1,-150,1,-72),
 		Position=UDim2.fromOffset(14,58),
 		BackgroundTransparency=1,
 		ClipsDescendants=true,
@@ -624,9 +624,20 @@ return function(ctx)
 	ctx.activeTab=nil
 
 	local function layoutTabs()
+		local anyIcon=false
+		for _,t in ipairs(tabOrder) do
+			if t.icon then anyIcon=true break end
+		end
 		for i,t in ipairs(tabOrder) do
 			t.order=i
 			t.btn.Position=UDim2.fromOffset(0,(i-1)*38)
+			if anyIcon then
+				t.txt.Position=UDim2.fromOffset(25,0)
+				t.txt.Size=UDim2.new(1,-36,1,0)
+			else
+				t.txt.Position=UDim2.fromOffset(4,0)
+				t.txt.Size=UDim2.new(1,-14,1,0)
+			end
 		end
 		if ctx.activeTab and tabs[ctx.activeTab] then
 			tabHighlight.Position=UDim2.fromOffset(0,(tabs[ctx.activeTab].order-1)*38)
@@ -735,26 +746,12 @@ return function(ctx)
 			ZIndex=6
 		})
 
-		local content=mk("Frame",btn,{
-			Position=UDim2.fromOffset(2,0),
-			Size=UDim2.new(1,-12,1,0),
-			BackgroundTransparency=1,
-			ClipsDescendants=true,
-			ZIndex=7
-		})
-		mk("UIListLayout",content,{
-			FillDirection=Enum.FillDirection.Horizontal,
-			HorizontalAlignment=Enum.HorizontalAlignment.Center,
-			VerticalAlignment=Enum.VerticalAlignment.Center,
-			Padding=UDim.new(0,6),
-			SortOrder=Enum.SortOrder.LayoutOrder
-		})
-
 		local iconImg=nil
 		if type(iconSpec)=="string" and iconSpec~="" then
-			iconImg=mk("ImageLabel",content,{
-				LayoutOrder=1,
-				Size=UDim2.fromOffset(13,13),
+			iconImg=mk("ImageLabel",btn,{
+				AnchorPoint=Vector2.new(0,.5),
+				Position=UDim2.new(0,9,.5,0),
+				Size=UDim2.fromOffset(14,14),
 				BackgroundTransparency=1,
 				Image="",
 				ImageColor3=Color3.fromRGB(122,122,130),
@@ -764,19 +761,7 @@ return function(ctx)
 			ctx.applyIcon(iconImg,iconSpec,"tab_"..key)
 		end
 
-		local txtLbl=mk("TextLabel",content,{
-			LayoutOrder=2,
-			BackgroundTransparency=1,
-			Size=UDim2.fromOffset(0,32),
-			AutomaticSize=Enum.AutomaticSize.X,
-			Text=tr(name),
-			TextColor3=Color3.fromRGB(122,122,130),
-			TextSize=11,
-			Font=Enum.Font.GothamMedium,
-			TextXAlignment=Enum.TextXAlignment.Left,
-			TextYAlignment=Enum.TextYAlignment.Center,
-			ZIndex=7
-		})
+		local txtLbl=lbl(btn,tr(name),UDim2.new(1,-36,1,0),UDim2.fromOffset(25,0),Color3.fromRGB(122,122,130),12,Enum.Font.GothamMedium,Enum.TextXAlignment.Center,7)
 		bindText(txtLbl,name)
 
 		local page=mk("Frame",pagesHolder,{
