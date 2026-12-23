@@ -9,7 +9,8 @@ return function(ctx)
 		local tr,bindText=ctx.tr,ctx.bindText
 
 		local tabName=iOpts.Name or "Info"
-		local infoPage=ctx.createTab(tabName,false)
+		local tabIcon=iOpts.Icon or (type(tabName)=="table" and (tabName.icon or tabName[3])) or "info"
+		local infoPage=ctx.createTab(tabName,false,tabIcon)
 		ctx.infoTabKey=ctx.rawKey(tabName)
 
 		local profileCard=mk("Frame",infoPage,{
