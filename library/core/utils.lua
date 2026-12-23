@@ -59,14 +59,10 @@ return function(ctx)
 
 	ctx.ICONS={
 		home="rbxassetid://10723407389",
-		main="rbxassetid://10723407389",
 		info="rbxassetid://10723415903",
 		eye="rbxassetid://10723346959",
-		visual="rbxassetid://10723346959",
-		esp="rbxassetid://10723346959",
-		eye_off="rbxassetid://10723346871",
+		["eye-off"]="rbxassetid://10723346871",
 		settings="rbxassetid://10734950309",
-		config="rbxassetid://10734950309",
 		user="rbxassetid://10747373176",
 		shield="rbxassetid://10734951847",
 		palette="rbxassetid://10734910430",
@@ -76,13 +72,13 @@ return function(ctx)
 		youtube="rbxassetid://10747384394"
 	}
 
-	function ctx.resolveIcon(v)
-		if type(v)~="string" or v=="" then return nil end
-		if v:match("^rbxassetid://") or v:match("^rbxasset://") or v:match("^https?://") then
-			return v
-		end
-		return ctx.ICONS[v:lower()]
-	end
+	local ICON_ALIAS={
+		main="home",
+		visual="eye",
+		esp="eye",
+		config="settings",
+		eye_off="eye-off"
+	}
 
 	ctx.isCreator=K.CREATORS[player.Name]==true
 	ctx.hasFS=type(writefile)=="function" and type(readfile)=="function" and type(isfile)=="function" and type(listfiles)=="function" and type(isfolder)=="function" and type(makefolder)=="function"
@@ -310,6 +306,56 @@ return function(ctx)
 				end
 			end
 		end)
+	end
+
+	local lucideMod,lucideReady,lucideQueue=nil,false,{}
+	local function setLucideAsset(imgObj,name)
+		if not (lucideMod and type(lucideMod.GetAsset)=="function" and imgObj.Parent) then return false end
+		local ok,asset=pcall(lucideMod.GetAsset,name,48)
+		if ok and type(asset)=="table" and asset.Url then
+			imgObj.Image=asset.Url
+			imgObj.ImageRectSize=asset.ImageRectSize or Vector2.zero
+			imgObj.ImageRectOffset=asset.ImageRectOffset or Vector2.zero
+			return true
+		end
+		return false
+	end
+
+	task.spawn(function()
+		local src=ctx.httpFetch("https://raw.githubusercontent.com/mstudio45/lucide-roblox-direct/refs/heads/main/source.lua")
+		if src then
+			local fn=loadstring(src,"lucide")
+			if fn then
+				local ok,res=pcall(fn)
+				if ok and type(res)=="table" then lucideMod=res end
+			end
+		end
+		lucideReady=true
+		for _,q in ipairs(lucideQueue) do
+			if q.img.Parent then setLucideAsset(q.img,q.name) end
+		end
+		table.clear(lucideQueue)
+	end)
+
+	function ctx.applyIcon(imgObj,spec,fileKey)
+		if type(spec)~="string" or spec=="" then return end
+		if spec:match("^rbxassetid://") or spec:match("^rbxasset://") or spec:match("^https?://") then
+			imgObj.ImageRectSize=Vector2.zero
+			imgObj.ImageRectOffset=Vector2.zero
+			ctx.loadCustomImg(imgObj,spec,fileKey)
+			return
+		end
+		local name=spec:lower():gsub("^lucide:",""):gsub("[%s_]+","-")
+		name=ICON_ALIAS[name] or name
+		if lucideMod and setLucideAsset(imgObj,name) then return end
+		if ctx.ICONS[name] then
+			imgObj.ImageRectSize=Vector2.zero
+			imgObj.ImageRectOffset=Vector2.zero
+			imgObj.Image=ctx.ICONS[name]
+		end
+		if not lucideReady then
+			table.insert(lucideQueue,{img=imgObj,name=name})
+		end
 	end
 
 	function ctx.regConn(c,list)
