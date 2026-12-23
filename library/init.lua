@@ -160,8 +160,8 @@ function Onion:CreateWindow(opts)
 		return nil
 	end
 
-	function Win:AddTab(name)
-		local page=ctx.createTab(name,false)
+	function Win:AddTab(name,icon)
+		local page=ctx.createTab(name,false,icon)
 		local leftCol,rightCol,addSec,fullCol=ctx.createColumns(page)
 		local k=ctx.rawKey(name)
 		if not firstUserTab then firstUserTab=k end
