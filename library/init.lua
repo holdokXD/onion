@@ -16,7 +16,6 @@ local FILES={
 	"core/configs.lua",
 	"tabs/info.lua",
 	"tabs/settings.lua",
-	"core/welcome.lua",
 	"core/api.lua"
 }
 
@@ -130,15 +129,14 @@ function Onion:CreateWindow(opts)
 	local firstUserTab=nil
 	local finalized=false
 	local readyToShow=false
-	local welcomeDone=not (ctx.opts.Welcome and ctx.opts.Welcome~=false)
-	local chosenWelcomeLang=nil
+	local welcomeHeld=ctx.opts.HoldInit==true
 
 	local function finishInit()
 		readyToShow=true
-		if finalized or not welcomeDone or ctx.closing or not ctx.onion.Parent then return end
+		if finalized or welcomeHeld or ctx.closing or not ctx.onion.Parent then return end
 		finalized=true
 		if not ctx.topBarApplied and ctx.applyTopBar then
-			ctx.applyTopBar({"Game","Time","FPS","MS"})
+			ctx.applyTopBar({"Time","FPS","MS"})
 		end
 		if not ctx.activeTab then
 			local defTab=ctx.opts.DefaultTab
@@ -157,16 +155,12 @@ function Onion:CreateWindow(opts)
 				end
 			end
 		end
+		local pickedBeforeAuto=ctx.langPicked and ctx.lang or nil
 		if ctx.configs and ctx.configs.runAuto then
 			ctx.configs.runAuto()
 		end
-		if chosenWelcomeLang then
-			if ctx.setLang then
-				ctx.setLang(chosenWelcomeLang)
-			else
-				ctx.lang=chosenWelcomeLang
-				if ctx.refreshLang then ctx.refreshLang() end
-			end
+		if pickedBeforeAuto and ctx.setLang then
+			ctx.setLang(pickedBeforeAuto,true)
 		end
 		if ctx.topBar and ctx.topBar.Parent then
 			ctx.topBar.Visible=true
@@ -174,16 +168,20 @@ function Onion:CreateWindow(opts)
 		ctx.setMenuVisible(true)
 	end
 
-	if not welcomeDone and ctx.showWelcome then
-		ctx.showWelcome(ctx.opts.Welcome,function(pickedLang)
-			chosenWelcomeLang=pickedLang
-			welcomeDone=true
-			if readyToShow then
-				finishInit()
-			end
-		end)
-	else
-		welcomeDone=true
+	ctx.holdWelcome=function()
+		welcomeHeld=true
+		if ctx.topBar and ctx.topBar.Parent then ctx.topBar.Visible=false end
+		if ctx.mainCanvas and ctx.mainCanvas.Parent then ctx.mainCanvas.Visible=false end
+		if ctx.menuBackdrop and ctx.menuBackdrop.Parent then ctx.menuBackdrop.Visible=false end
+		ctx.menuOpen=false
+		finalized=false
+	end
+
+	ctx.releaseWelcome=function()
+		welcomeHeld=false
+		if readyToShow then
+			finishInit()
+		end
 	end
 
 	function Win:LoadModule(path)
