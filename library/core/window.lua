@@ -4,6 +4,100 @@ return function(ctx)
 	local tr,bindText,rawKey,lowerU,matchQuery=ctx.tr,ctx.bindText,ctx.rawKey,ctx.lowerU,ctx.matchQuery
 	local Stats=game:GetService("Stats")
 
+	ctx.langPicked=false
+	local langSyncers={}
+	function ctx.setLang(langName,fromUser)
+		if langName~="English" and langName~="Русский" then return end
+		if fromUser then ctx.langPicked=true end
+		ctx.lang=langName
+		for i=#langSyncers,1,-1 do
+			if not langSyncers[i]() then
+				table.remove(langSyncers,i)
+			end
+		end
+		if ctx.refreshLang then ctx.refreshLang() end
+	end
+
+	ctx.cfgReg["Language"]={
+		get=function() return ctx.lang end,
+		set=function(v)
+			if v=="English" or v=="Русский" then
+				ctx.setLang(v,false)
+			end
+		end
+	}
+
+	function ctx.makeLangToggle(parent,rightOffset,zIndex)
+		local zi=zIndex or 8
+		local wrap=mk("Frame",parent,{
+			AnchorPoint=Vector2.new(1,.5),
+			Position=UDim2.new(1,-(rightOffset or 42),.5,0),
+			Size=UDim2.fromOffset(52,22),
+			BackgroundTransparency=1,
+			ZIndex=zi
+		})
+		mk("UIListLayout",wrap,{
+			FillDirection=Enum.FillDirection.Horizontal,
+			HorizontalAlignment=Enum.HorizontalAlignment.Right,
+			VerticalAlignment=Enum.VerticalAlignment.Center,
+			Padding=UDim.new(0,4),
+			SortOrder=Enum.SortOrder.LayoutOrder
+		})
+
+		local enBtn=mk("TextButton",wrap,{
+			LayoutOrder=1,
+			Size=UDim2.fromOffset(20,22),
+			BackgroundTransparency=1,
+			Text="EN",
+			TextColor3=ctx.lang=="Русский" and C.DIM or C.TXT,
+			TextSize=10,
+			Font=Enum.Font.GothamBold,
+			AutoButtonColor=false,
+			ZIndex=zi+1
+		})
+
+		mk("TextLabel",wrap,{
+			LayoutOrder=2,
+			Size=UDim2.fromOffset(4,22),
+			BackgroundTransparency=1,
+			Text="/",
+			TextColor3=Color3.fromRGB(56,56,64),
+			TextSize=10,
+			Font=Enum.Font.GothamMedium,
+			ZIndex=zi+1
+		})
+
+		local ruBtn=mk("TextButton",wrap,{
+			LayoutOrder=3,
+			Size=UDim2.fromOffset(20,22),
+			BackgroundTransparency=1,
+			Text="RU",
+			TextColor3=ctx.lang=="Русский" and C.TXT or C.DIM,
+			TextSize=10,
+			Font=Enum.Font.GothamBold,
+			AutoButtonColor=false,
+			ZIndex=zi+1
+		})
+
+		local function sync()
+			if not wrap.Parent then return false end
+			local isRu=ctx.lang=="Русский"
+			tw(enBtn,.16,{TextColor3=isRu and C.DIM or C.TXT},Enum.EasingStyle.Quad)
+			tw(ruBtn,.16,{TextColor3=isRu and C.TXT or C.DIM},Enum.EasingStyle.Quad)
+			return true
+		end
+		table.insert(langSyncers,sync)
+
+		enBtn.MouseEnter:Connect(function() if ctx.lang=="Русский" then tw(enBtn,.14,{TextColor3=C.SUB},Enum.EasingStyle.Quad) end end)
+		enBtn.MouseLeave:Connect(function() if ctx.lang=="Русский" then tw(enBtn,.14,{TextColor3=C.DIM},Enum.EasingStyle.Quad) end end)
+		ruBtn.MouseEnter:Connect(function() if ctx.lang~="Русский" then tw(ruBtn,.14,{TextColor3=C.SUB},Enum.EasingStyle.Quad) end end)
+		ruBtn.MouseLeave:Connect(function() if ctx.lang~="Русский" then tw(ruBtn,.14,{TextColor3=C.DIM},Enum.EasingStyle.Quad) end end)
+
+		enBtn.Activated:Connect(function() ctx.setLang("English",true) end)
+		ruBtn.Activated:Connect(function() ctx.setLang("Русский",true) end)
+		return wrap
+	end
+
 	local menuW,menuH=500,300
 	local menuBackdrop=mk("Frame",ctx.gui,{
 		Name="MenuBackdrop",
@@ -148,16 +242,82 @@ return function(ctx)
 	addSoftGlow(frame,25,true)
 	ctx.frame=frame
 
-	local close=mk("TextButton",frame,{
-		Size=UDim2.fromOffset(28,28),
-		Position=UDim2.new(1,-36,0,5),
+	-- Header (Title + Version on left, EN/RU + Close on right)
+	local headerBar=mk("Frame",frame,{
+		Name="HeaderBar",
+		Size=UDim2.new(1,0,0,38),
+		BackgroundTransparency=1,
+		ZIndex=8
+	})
+
+	local titleRow=mk("Frame",headerBar,{
+		Position=UDim2.fromOffset(16,0),
+		Size=UDim2.new(1,-130,1,0),
+		BackgroundTransparency=1,
+		ZIndex=8
+	})
+	mk("UIListLayout",titleRow,{
+		FillDirection=Enum.FillDirection.Horizontal,
+		VerticalAlignment=Enum.VerticalAlignment.Center,
+		Padding=UDim.new(0,8),
+		SortOrder=Enum.SortOrder.LayoutOrder
+	})
+
+	mk("TextLabel",titleRow,{
+		LayoutOrder=1,
+		BackgroundTransparency=1,
+		Size=UDim2.fromOffset(0,20),
+		AutomaticSize=Enum.AutomaticSize.X,
+		Text=K.TITLE,
+		TextColor3=Color3.fromRGB(238,238,242),
+		TextSize=13,
+		Font=Enum.Font.GothamBold,
+		ZIndex=9
+	})
+
+	local verPill=mk("Frame",titleRow,{
+		LayoutOrder=2,
+		Size=UDim2.fromOffset(0,17),
+		AutomaticSize=Enum.AutomaticSize.X,
+		BackgroundColor3=C.BG,
+		BorderSizePixel=0,
+		ZIndex=9
+	})
+	round(verPill,6)
+	strokeOf(verPill,C.STROKE,1,.15)
+	mk("UIPadding",verPill,{PaddingLeft=UDim.new(0,6),PaddingRight=UDim.new(0,6)})
+	mk("TextLabel",verPill,{
+		BackgroundTransparency=1,
+		Size=UDim2.fromOffset(0,17),
+		AutomaticSize=Enum.AutomaticSize.X,
+		Text=K.VER,
+		TextColor3=C.ON,
+		TextSize=9,
+		Font=Enum.Font.GothamSemibold,
+		ZIndex=10
+	})
+
+	ctx.makeLangToggle(headerBar,42,8)
+
+	local close=mk("TextButton",headerBar,{
+		AnchorPoint=Vector2.new(1,.5),
+		Position=UDim2.new(1,-10,.5,0),
+		Size=UDim2.fromOffset(26,26),
 		BackgroundTransparency=1,
 		Text="×",
 		TextColor3=C.SUB,
-		TextSize=28,
+		TextSize=24,
 		Font=Enum.Font.GothamBold,
 		AutoButtonColor=false,
-		ZIndex=8
+		ZIndex=9
+	})
+
+	mk("Frame",frame,{
+		Size=UDim2.new(1,-28,0,1),
+		Position=UDim2.fromOffset(14,38),
+		BackgroundColor3=Color3.fromRGB(30,30,34),
+		BorderSizePixel=0,
+		ZIndex=5
 	})
 
 	local resizeHandle=mk("TextButton",frame,{
@@ -200,8 +360,8 @@ return function(ctx)
 	})
 
 	mk("Frame",menuGroup,{
-		Size=UDim2.new(0,1,1,-28),
-		Position=UDim2.new(1,-126,0,14),
+		Size=UDim2.new(0,1,1,-58),
+		Position=UDim2.new(1,-126,0,46),
 		BackgroundColor3=Color3.fromRGB(30,30,34),
 		BorderSizePixel=0,
 		ZIndex=4
@@ -209,8 +369,8 @@ return function(ctx)
 
 	local sidebar=mk("Frame",menuGroup,{
 		Name="Sidebar",
-		Size=UDim2.new(0,106,1,-56),
-		Position=UDim2.new(1,-116,0,42),
+		Size=UDim2.new(0,106,1,-60),
+		Position=UDim2.new(1,-116,0,46),
 		BackgroundTransparency=1,
 		ZIndex=4
 	})
@@ -239,13 +399,13 @@ return function(ctx)
 	do
 		local searchBar=mk("Frame",menuGroup,{
 			Name="SearchBar",
-			Position=UDim2.fromOffset(14,14),
-			Size=UDim2.new(1,-150,0,30),
+			Position=UDim2.fromOffset(14,46),
+			Size=UDim2.new(1,-150,0,28),
 			BackgroundColor3=Color3.fromRGB(15,15,18),
 			BorderSizePixel=0,
 			ZIndex=7
 		})
-		round(searchBar,11)
+		round(searchBar,10)
 		strokeOf(searchBar,Color3.fromRGB(34,34,39))
 
 		mk("ImageLabel",searchBar,{
@@ -291,18 +451,10 @@ return function(ctx)
 		})
 	end
 
-	mk("Frame",menuGroup,{
-		Size=UDim2.new(1,-150,0,1),
-		Position=UDim2.fromOffset(14,51),
-		BackgroundColor3=Color3.fromRGB(30,30,34),
-		BorderSizePixel=0,
-		ZIndex=5
-	})
-
 	local pagesHolder=mk("Frame",menuGroup,{
 		Name="Pages",
-		Size=UDim2.new(1,-150,1,-72),
-		Position=UDim2.fromOffset(14,58),
+		Size=UDim2.new(1,-150,1,-94),
+		Position=UDim2.fromOffset(14,80),
 		BackgroundTransparency=1,
 		ClipsDescendants=true,
 		ZIndex=4
