@@ -11,15 +11,19 @@ return function(ctx)
 		local sLeft,sRight,sSec=ctx.createColumns(settingsPage)
 		local tr=ctx.tr
 
-		if s.Language then
-			ctx.lang=s.Language
+		if s.Language and not ctx.langPicked then
+			if ctx.setLang then
+				ctx.setLang(s.Language,false)
+			else
+				ctx.lang=s.Language
+			end
 		end
 
 		local defNotify=s.NotifyPosition or ctx.notifyPos or "Center"
 		ctx.notifyPos=defNotify
 		ctx.notifyList.HorizontalAlignment=ctx.notifyAligns[defNotify] or Enum.HorizontalAlignment.Center
 
-		local defTopBar=type(s.TopBarItems)=="table" and s.TopBarItems or {"Game","Time","FPS","MS"}
+		local defTopBar=type(s.TopBarItems)=="table" and s.TopBarItems or {"Time","FPS","MS"}
 		ctx.applyTopBar(defTopBar)
 
 		local defBinds=s.EnableBinds==true
@@ -27,10 +31,6 @@ return function(ctx)
 		ctx.refreshAllBinds()
 
 		local secInterface=ctx.attachElements(sSec(sLeft,"Interface"))
-		secInterface:AddDropdown("Language",{"English","Русский"},ctx.lang,false,function(v)
-			ctx.lang=v
-			ctx.refreshLang()
-		end)
 		secInterface:AddDropdown("Notify Position",{"Bottom Left","Bottom Right","Center"},defNotify,false,function(v)
 			ctx.notifyPos=v
 			ctx.notifyList.HorizontalAlignment=ctx.notifyAligns[v] or Enum.HorizontalAlignment.Center
