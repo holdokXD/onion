@@ -158,23 +158,42 @@ return function(ctx)
 		})
 
 		local keyOn=wOpts.KeySystem==true
-		local authH=keyOn and 84 or 50
 
 		local authCard=mk("Frame",leftCol,{
 			Position=UDim2.fromOffset(0,0),
-			Size=UDim2.new(1,0,0,authH),
+			Size=UDim2.new(1,0,.5,-4),
 			BackgroundColor3=rgb(11,11,13),
 			BorderSizePixel=0,
+			ClipsDescendants=true,
 			ZIndex=5
 		})
 		round(authCard,16)
 		strokeOf(authCard,rgb(30,30,35))
 
+		local authTitleText=keyOn and {"Key System","Ключ-система"} or {"Launch","Запуск"}
+		local authTitle=lbl(authCard,tr(authTitleText),UDim2.new(1,-20,0,18),UDim2.fromOffset(10,5),C.SUB,11,Enum.Font.GothamSemibold,nil,7)
+		bindText(authTitle,authTitleText)
+
+		mk("Frame",authCard,{
+			Size=UDim2.new(1,-20,0,1),
+			Position=UDim2.fromOffset(10,27),
+			BackgroundColor3=rgb(26,26,30),
+			BorderSizePixel=0,
+			ZIndex=6
+		})
+
+		local authBody=mk("Frame",authCard,{
+			Position=UDim2.fromOffset(8,28),
+			Size=UDim2.new(1,-16,1,-28),
+			BackgroundTransparency=1,
+			ZIndex=6
+		})
+
 		if not keyOn then
-			local launchBtn=mk("TextButton",authCard,{
-				AnchorPoint=vec2(.5,.5),
-				Position=UDim2.fromScale(.5,.5),
-				Size=UDim2.new(1,-16,0,34),
+			local launchBtn=mk("TextButton",authBody,{
+				AnchorPoint=vec2(0,.5),
+				Position=UDim2.fromScale(0,.5),
+				Size=UDim2.new(1,0,0,34),
 				BackgroundColor3=C.BG,
 				BorderSizePixel=0,
 				Text="",
@@ -191,9 +210,17 @@ return function(ctx)
 
 			launchBtn.Activated:Connect(finishWelcome)
 		else
-			local inputWrap=mk("Frame",authCard,{
-				Position=UDim2.fromOffset(8,8),
-				Size=UDim2.new(1,-16,0,32),
+			local keyWrap=mk("Frame",authBody,{
+				AnchorPoint=vec2(0,.5),
+				Position=UDim2.fromScale(0,.5),
+				Size=UDim2.new(1,0,0,68),
+				BackgroundTransparency=1,
+				ZIndex=6
+			})
+
+			local inputWrap=mk("Frame",keyWrap,{
+				Position=UDim2.fromOffset(0,0),
+				Size=UDim2.new(1,0,0,32),
 				BackgroundColor3=C.BG,
 				BorderSizePixel=0,
 				ZIndex=6
@@ -240,9 +267,9 @@ return function(ctx)
 			end)
 
 			local hasGetKey=type(wOpts.KeyUrl)=="string" and wOpts.KeyUrl~=""
-			local btnsRow=mk("Frame",authCard,{
-				Position=UDim2.fromOffset(8,46),
-				Size=UDim2.new(1,-16,0,30),
+			local btnsRow=mk("Frame",keyWrap,{
+				Position=UDim2.fromOffset(0,38),
+				Size=UDim2.new(1,0,0,30),
 				BackgroundTransparency=1,
 				ZIndex=6
 			})
@@ -352,8 +379,8 @@ return function(ctx)
 		end
 
 		local logsCard=mk("Frame",leftCol,{
-			Position=UDim2.fromOffset(0,authH+8),
-			Size=UDim2.new(1,0,1,-(authH+8)),
+			Position=UDim2.new(0,0,.5,4),
+			Size=UDim2.new(1,0,.5,-4),
 			BackgroundColor3=rgb(11,11,13),
 			BorderSizePixel=0,
 			ClipsDescendants=true,
