@@ -32,7 +32,7 @@ return function(ctx)
 		local isRuInit=ctx.lang=="Русский"
 		local wrap=mk("Frame",parent,{
 			AnchorPoint=Vector2.new(1,.5),
-			Position=UDim2.new(1,-(rightOffset or 42),.5,0),
+			Position=UDim2.new(1,-(rightOffset or 40),.5,0),
 			Size=UDim2.fromOffset(58,22),
 			BackgroundTransparency=1,
 			ZIndex=zi
@@ -249,14 +249,28 @@ return function(ctx)
 
 	local headerBar=mk("Frame",frame,{
 		Name="HeaderBar",
-		Size=UDim2.new(1,0,0,46),
+		Size=UDim2.new(1,0,0,48),
 		BackgroundTransparency=1,
 		ZIndex=8
 	})
 
-	local titleRow=mk("Frame",headerBar,{
+	local brandWrap=mk("Frame",headerBar,{
 		Position=UDim2.fromOffset(16,0),
-		Size=UDim2.fromOffset(0,46),
+		Size=UDim2.fromOffset(0,48),
+		AutomaticSize=Enum.AutomaticSize.X,
+		BackgroundTransparency=1,
+		ZIndex=8
+	})
+	mk("UIListLayout",brandWrap,{
+		FillDirection=Enum.FillDirection.Vertical,
+		VerticalAlignment=Enum.VerticalAlignment.Center,
+		Padding=UDim.new(0,1),
+		SortOrder=Enum.SortOrder.LayoutOrder
+	})
+
+	local titleRow=mk("Frame",brandWrap,{
+		LayoutOrder=1,
+		Size=UDim2.fromOffset(0,18),
 		AutomaticSize=Enum.AutomaticSize.X,
 		BackgroundTransparency=1,
 		ZIndex=8
@@ -264,36 +278,37 @@ return function(ctx)
 	mk("UIListLayout",titleRow,{
 		FillDirection=Enum.FillDirection.Horizontal,
 		VerticalAlignment=Enum.VerticalAlignment.Center,
-		Padding=UDim.new(0,8),
+		Padding=UDim.new(0,6),
 		SortOrder=Enum.SortOrder.LayoutOrder
 	})
 
 	mk("TextLabel",titleRow,{
 		LayoutOrder=1,
 		BackgroundTransparency=1,
-		Size=UDim2.fromOffset(0,22),
+		Size=UDim2.fromOffset(0,18),
 		AutomaticSize=Enum.AutomaticSize.X,
 		Text=K.TITLE,
 		TextColor3=Color3.fromRGB(238,238,242),
 		TextSize=13,
 		Font=Enum.Font.GothamBold,
+		TextXAlignment=Enum.TextXAlignment.Left,
 		ZIndex=9
 	})
 
 	local verPill=mk("Frame",titleRow,{
 		LayoutOrder=2,
-		Size=UDim2.fromOffset(0,18),
+		Size=UDim2.fromOffset(0,15),
 		AutomaticSize=Enum.AutomaticSize.X,
 		BackgroundColor3=C.BG,
 		BorderSizePixel=0,
 		ZIndex=9
 	})
-	round(verPill,6)
+	round(verPill,5)
 	strokeOf(verPill,C.STROKE,1,.15)
-	mk("UIPadding",verPill,{PaddingLeft=UDim.new(0,6),PaddingRight=UDim.new(0,6)})
+	mk("UIPadding",verPill,{PaddingLeft=UDim.new(0,5),PaddingRight=UDim.new(0,5)})
 	mk("TextLabel",verPill,{
 		BackgroundTransparency=1,
-		Size=UDim2.fromOffset(0,18),
+		Size=UDim2.fromOffset(0,15),
 		AutomaticSize=Enum.AutomaticSize.X,
 		Text=K.VER,
 		TextColor3=C.ON,
@@ -302,13 +317,28 @@ return function(ctx)
 		ZIndex=10
 	})
 
+	local subVal=ctx.opts.Subtitle or K.SUBTITLE or {"Script Hub","Скрипт Хаб"}
+	local subLbl=mk("TextLabel",brandWrap,{
+		LayoutOrder=2,
+		BackgroundTransparency=1,
+		Size=UDim2.fromOffset(0,13),
+		AutomaticSize=Enum.AutomaticSize.X,
+		Text=tr(subVal),
+		TextColor3=Color3.fromRGB(115,115,124),
+		TextSize=10,
+		Font=Enum.Font.GothamMedium,
+		TextXAlignment=Enum.TextXAlignment.Left,
+		ZIndex=9
+	})
+	bindText(subLbl,subVal)
+
 	local searchBar,searchBox,searchClear
 	do
 		searchBar=mk("Frame",headerBar,{
 			Name="SearchBar",
 			AnchorPoint=Vector2.new(0,.5),
-			Position=UDim2.new(0,170,.5,0),
-			Size=UDim2.fromOffset(156,28),
+			Position=UDim2.new(0,150,.5,0),
+			Size=UDim2.new(1,-258,0,28),
 			BackgroundColor3=Color3.fromRGB(14,14,17),
 			BorderSizePixel=0,
 			ZIndex=9
@@ -370,21 +400,17 @@ return function(ctx)
 		})
 
 		local function syncSearchPos()
-			local leftX=16+math.floor(titleRow.AbsoluteSize.X+.5)+12
-			local rightX=math.floor(frame.AbsoluteSize.X+.5)-112
-			local avail=math.max(0,rightX-leftX)
-			local w=math.min(162,math.max(76,avail-16))
-			if w>avail then w=avail end
-			local x=leftX+math.floor((avail-w)*.5)
-			searchBar.Position=UDim2.new(0,x,.5,0)
-			searchBar.Size=UDim2.fromOffset(w,28)
+			local leftX=16+math.floor(brandWrap.AbsoluteSize.X+.5)+12
+			searchBar.Position=UDim2.new(0,leftX,.5,0)
+			searchBar.Size=UDim2.new(1,-(leftX+108),0,28)
 		end
+		brandWrap:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncSearchPos)
 		titleRow:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncSearchPos)
-		frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncSearchPos)
+		subLbl:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncSearchPos)
 		task.defer(syncSearchPos)
 	end
 
-	ctx.makeLangToggle(headerBar,42,8)
+	ctx.makeLangToggle(headerBar,40,8)
 
 	local close=mk("TextButton",headerBar,{
 		AnchorPoint=Vector2.new(1,.5),
@@ -401,7 +427,7 @@ return function(ctx)
 
 	mk("Frame",frame,{
 		Size=UDim2.new(1,-28,0,1),
-		Position=UDim2.fromOffset(14,46),
+		Position=UDim2.fromOffset(14,48),
 		BackgroundColor3=Color3.fromRGB(30,30,34),
 		BorderSizePixel=0,
 		ZIndex=5
@@ -447,8 +473,8 @@ return function(ctx)
 	})
 
 	mk("Frame",menuGroup,{
-		Size=UDim2.new(0,1,1,-66),
-		Position=UDim2.new(1,-126,0,54),
+		Size=UDim2.new(0,1,1,-68),
+		Position=UDim2.new(1,-126,0,56),
 		BackgroundColor3=Color3.fromRGB(30,30,34),
 		BorderSizePixel=0,
 		ZIndex=4
@@ -456,8 +482,8 @@ return function(ctx)
 
 	local sidebar=mk("Frame",menuGroup,{
 		Name="Sidebar",
-		Size=UDim2.new(0,106,1,-68),
-		Position=UDim2.new(1,-116,0,54),
+		Size=UDim2.new(0,106,1,-70),
+		Position=UDim2.new(1,-116,0,56),
 		BackgroundTransparency=1,
 		ZIndex=4
 	})
@@ -484,8 +510,8 @@ return function(ctx)
 
 	local pagesHolder=mk("Frame",menuGroup,{
 		Name="Pages",
-		Size=UDim2.new(1,-150,1,-68),
-		Position=UDim2.fromOffset(14,54),
+		Size=UDim2.new(1,-150,1,-70),
+		Position=UDim2.fromOffset(14,56),
 		BackgroundTransparency=1,
 		ClipsDescendants=true,
 		ZIndex=4
@@ -1219,6 +1245,18 @@ return function(ctx)
 			return lowerU(tr(val)):find(q,1,true)~=nil
 		end
 
+		local function matchGuiText(obj,q)
+			if (obj:IsA("TextLabel") or obj:IsA("TextButton")) and obj.Visible and obj.Text~="" then
+				if lowerU(obj.Text):find(q,1,true) then return true end
+			end
+			for _,d in ipairs(obj:GetDescendants()) do
+				if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Visible and d.Text~="" then
+					if lowerU(d.Text):find(q,1,true) then return true end
+				end
+			end
+			return false
+		end
+
 		applySearch=function()
 			restoreSearch()
 			local raw=searchBox.Text:gsub("^%s+",""):gsub("%s+$","")
@@ -1249,14 +1287,42 @@ return function(ctx)
 			end
 
 			local groups,groupOrder={},{}
+			local knownObjs={}
 			for _,it in ipairs(ctx.searchReg) do
-				if matchActiveLang(it.name,q) or matchActiveLang(it.sec,q) or matchActiveLang(it.tab,q) then
-					local key=tr(it.tab).." · "..tr(it.sec)
-					if not groups[key] then
-						groups[key]={}
-						table.insert(groupOrder,key)
+				if it.obj and it.obj.Parent then
+					knownObjs[it.obj]=true
+					local cur=it.obj.Parent
+					while cur and cur~=it.body and cur~=pagesHolder do
+						knownObjs[cur]=true
+						cur=cur.Parent
 					end
-					table.insert(groups[key],it)
+					if matchActiveLang(it.name,q) or matchActiveLang(it.sec,q) or matchActiveLang(it.tab,q) then
+						local key=tr(it.tab).." · "..tr(it.sec)
+						if not groups[key] then
+							groups[key]={}
+							table.insert(groupOrder,key)
+						end
+						table.insert(groups[key],it)
+					end
+				end
+			end
+
+			for body,meta in pairs(ctx.secMeta) do
+				if body and body.Parent and not body:IsDescendantOf(searchPage) then
+					local secMatch=matchActiveLang(meta.sec,q) or matchActiveLang(meta.tab,q)
+					for _,child in ipairs(body:GetChildren()) do
+						if child:IsA("GuiObject") and child.Visible and not knownObjs[child] then
+							if secMatch or matchGuiText(child,q) then
+								local key=tr(meta.tab).." · "..tr(meta.sec)
+								if not groups[key] then
+									groups[key]={}
+									table.insert(groupOrder,key)
+								end
+								table.insert(groups[key],{obj=child,body=body,order=child.LayoutOrder})
+								knownObjs[child]=true
+							end
+						end
+					end
 				end
 			end
 
