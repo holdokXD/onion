@@ -1200,7 +1200,7 @@ return function(ctx)
 			task.defer(refresh,false)
 
 			if not noReg then
-				ctx.secMeta[body]={tab=tabLabel,sec=secName}
+				ctx.secMeta[body]={tab=tabLabel,sec=secName,full=(col==mainSc)}
 			end
 			return body
 		end
@@ -1220,13 +1220,13 @@ return function(ctx)
 		local searchLeft,searchRight,searchSec,searchSc=ctx.createColumns(searchPage,true)
 		local searchEmpty=lbl(searchPage,":(",UDim2.fromScale(1,1),UDim2.new(),C.SUB,42,Enum.Font.GothamBold,Enum.TextXAlignment.Center,8)
 		searchEmpty.Visible=false
+		local searchBoxes={}
 
 		local function clearSearchCols()
-			for _,col in ipairs({searchLeft,searchRight}) do
-				for _,c in ipairs(col:GetChildren()) do
-					if c:IsA("Frame") then c:Destroy() end
-				end
+			for _,b in ipairs(searchBoxes) do
+				if b and b.Parent then b:Destroy() end
 			end
+			table.clear(searchBoxes)
 			searchSc.CanvasPosition=Vector2.new(0,0)
 		end
 
@@ -1253,6 +1253,16 @@ return function(ctx)
 				if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Visible and d.Text~="" then
 					if lowerU(d.Text):find(q,1,true) then return true end
 				end
+			end
+			return false
+		end
+
+		local function isFullBody(b)
+			local cur=b
+			while cur and cur~=pagesHolder do
+				local m=ctx.secMeta[cur]
+				if m then return m.full==true end
+				cur=cur.Parent
 			end
 			return false
 		end
@@ -1292,17 +1302,18 @@ return function(ctx)
 				if it.obj and it.obj.Parent then
 					knownObjs[it.obj]=true
 					local cur=it.obj.Parent
-					while cur and cur~=it.body and cur~=pagesHolder do
+					while cur and cur~=pagesHolder do
 						knownObjs[cur]=true
 						cur=cur.Parent
 					end
 					if matchActiveLang(it.name,q) or matchActiveLang(it.sec,q) or matchActiveLang(it.tab,q) then
 						local key=tr(it.tab).." · "..tr(it.sec)
 						if not groups[key] then
-							groups[key]={}
+							groups[key]={items={},full=false}
 							table.insert(groupOrder,key)
 						end
-						table.insert(groups[key],it)
+						if isFullBody(it.body) then groups[key].full=true end
+						table.insert(groups[key].items,it)
 					end
 				end
 			end
@@ -1315,10 +1326,11 @@ return function(ctx)
 							if secMatch or matchGuiText(child,q) then
 								local key=tr(meta.tab).." · "..tr(meta.sec)
 								if not groups[key] then
-									groups[key]={}
+									groups[key]={items={},full=false}
 									table.insert(groupOrder,key)
 								end
-								table.insert(groups[key],{obj=child,body=body,order=child.LayoutOrder})
+								if meta.full then groups[key].full=true end
+								table.insert(groups[key].items,{obj=child,body=body,order=child.LayoutOrder})
 								knownObjs[child]=true
 							end
 						end
@@ -1326,10 +1338,21 @@ return function(ctx)
 				end
 			end
 
-			for idx,key in ipairs(groupOrder) do
-				local col=(idx%2==1) and searchLeft or searchRight
+			local colIdx=0
+			for _,key in ipairs(groupOrder) do
+				local g=groups[key]
+				local col
+				if g.full then
+					col=searchSc
+				else
+					colIdx+=1
+					col=(colIdx%2==1) and searchLeft or searchRight
+				end
 				local body=searchSec(col,key,true)
-				for _,it in ipairs(groups[key]) do
+				if body and body.Parent then
+					table.insert(searchBoxes,body.Parent)
+				end
+				for _,it in ipairs(g.items) do
 					it.obj.Parent=body
 					table.insert(ctx.movedItems,it)
 				end
