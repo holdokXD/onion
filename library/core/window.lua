@@ -1,7 +1,7 @@
 return function(ctx)
 	local mk,tw,round,strokeOf,addSoftGlow,lbl,addScrollFade,fadeOutTree=ctx.mk,ctx.tw,ctx.round,ctx.strokeOf,ctx.addSoftGlow,ctx.lbl,ctx.addScrollFade,ctx.fadeOutTree
 	local K,C,S,player=ctx.K,ctx.C,ctx.S,ctx.player
-	local tr,bindText,rawKey,lowerU,matchQuery=ctx.tr,ctx.bindText,ctx.rawKey,ctx.lowerU,ctx.matchQuery
+	local tr,bindText,rawKey,lowerU=ctx.tr,ctx.bindText,ctx.rawKey,ctx.lowerU
 	local Stats=game:GetService("Stats")
 
 	ctx.langPicked=false
@@ -249,14 +249,14 @@ return function(ctx)
 
 	local headerBar=mk("Frame",frame,{
 		Name="HeaderBar",
-		Size=UDim2.new(1,0,0,38),
+		Size=UDim2.new(1,0,0,46),
 		BackgroundTransparency=1,
 		ZIndex=8
 	})
 
 	local titleRow=mk("Frame",headerBar,{
 		Position=UDim2.fromOffset(16,0),
-		Size=UDim2.fromOffset(0,38),
+		Size=UDim2.fromOffset(0,46),
 		AutomaticSize=Enum.AutomaticSize.X,
 		BackgroundTransparency=1,
 		ZIndex=8
@@ -271,7 +271,7 @@ return function(ctx)
 	mk("TextLabel",titleRow,{
 		LayoutOrder=1,
 		BackgroundTransparency=1,
-		Size=UDim2.fromOffset(0,20),
+		Size=UDim2.fromOffset(0,22),
 		AutomaticSize=Enum.AutomaticSize.X,
 		Text=K.TITLE,
 		TextColor3=Color3.fromRGB(238,238,242),
@@ -282,7 +282,7 @@ return function(ctx)
 
 	local verPill=mk("Frame",titleRow,{
 		LayoutOrder=2,
-		Size=UDim2.fromOffset(0,17),
+		Size=UDim2.fromOffset(0,18),
 		AutomaticSize=Enum.AutomaticSize.X,
 		BackgroundColor3=C.BG,
 		BorderSizePixel=0,
@@ -293,7 +293,7 @@ return function(ctx)
 	mk("UIPadding",verPill,{PaddingLeft=UDim.new(0,6),PaddingRight=UDim.new(0,6)})
 	mk("TextLabel",verPill,{
 		BackgroundTransparency=1,
-		Size=UDim2.fromOffset(0,17),
+		Size=UDim2.fromOffset(0,18),
 		AutomaticSize=Enum.AutomaticSize.X,
 		Text=K.VER,
 		TextColor3=C.ON,
@@ -307,19 +307,19 @@ return function(ctx)
 		searchBar=mk("Frame",headerBar,{
 			Name="SearchBar",
 			AnchorPoint=Vector2.new(0,.5),
-			Position=UDim2.new(0,160,.5,0),
-			Size=UDim2.new(1,-272,0,24),
-			BackgroundColor3=Color3.fromRGB(15,15,18),
+			Position=UDim2.new(0,170,.5,0),
+			Size=UDim2.fromOffset(156,28),
+			BackgroundColor3=Color3.fromRGB(14,14,17),
 			BorderSizePixel=0,
 			ZIndex=9
 		})
-		round(searchBar,9)
-		strokeOf(searchBar,Color3.fromRGB(34,34,39))
+		round(searchBar,10)
+		local searchStroke=strokeOf(searchBar,Color3.fromRGB(38,38,44),1,0)
 
-		mk("ImageLabel",searchBar,{
+		local searchIcon=mk("ImageLabel",searchBar,{
 			AnchorPoint=Vector2.new(0,.5),
-			Position=UDim2.new(0,8,.5,0),
-			Size=UDim2.fromOffset(11,11),
+			Position=UDim2.new(0,9,.5,0),
+			Size=UDim2.fromOffset(12,12),
 			BackgroundTransparency=1,
 			Image=K.SEARCH,
 			ImageColor3=Color3.fromRGB(122,122,130),
@@ -328,8 +328,8 @@ return function(ctx)
 		})
 
 		searchBox=mk("TextBox",searchBar,{
-			Size=UDim2.new(1,-46,1,0),
-			Position=UDim2.fromOffset(24,0),
+			Size=UDim2.new(1,-48,1,0),
+			Position=UDim2.fromOffset(26,0),
 			BackgroundTransparency=1,
 			BorderSizePixel=0,
 			Text="",
@@ -344,10 +344,21 @@ return function(ctx)
 		})
 		bindText(searchBox,"Search...","PlaceholderText")
 
+		searchBox.Focused:Connect(function()
+			tw(searchStroke,.16,{Color=Color3.fromRGB(78,78,90)},Enum.EasingStyle.Quad)
+			tw(searchBar,.16,{BackgroundColor3=Color3.fromRGB(19,19,23)},Enum.EasingStyle.Quad)
+			tw(searchIcon,.16,{ImageColor3=Color3.fromRGB(196,196,206)},Enum.EasingStyle.Quad)
+		end)
+		searchBox.FocusLost:Connect(function()
+			tw(searchStroke,.16,{Color=Color3.fromRGB(38,38,44)},Enum.EasingStyle.Quad)
+			tw(searchBar,.16,{BackgroundColor3=Color3.fromRGB(14,14,17)},Enum.EasingStyle.Quad)
+			tw(searchIcon,.16,{ImageColor3=Color3.fromRGB(122,122,130)},Enum.EasingStyle.Quad)
+		end)
+
 		searchClear=mk("TextButton",searchBar,{
 			AnchorPoint=Vector2.new(1,.5),
 			Position=UDim2.new(1,-4,.5,0),
-			Size=UDim2.fromOffset(18,18),
+			Size=UDim2.fromOffset(20,20),
 			BackgroundTransparency=1,
 			Text="×",
 			TextColor3=C.SUB,
@@ -360,10 +371,16 @@ return function(ctx)
 
 		local function syncSearchPos()
 			local leftX=16+math.floor(titleRow.AbsoluteSize.X+.5)+12
-			searchBar.Position=UDim2.new(0,leftX,.5,0)
-			searchBar.Size=UDim2.new(1,-(leftX+112),0,24)
+			local rightX=math.floor(frame.AbsoluteSize.X+.5)-112
+			local avail=math.max(0,rightX-leftX)
+			local w=math.min(162,math.max(76,avail-16))
+			if w>avail then w=avail end
+			local x=leftX+math.floor((avail-w)*.5)
+			searchBar.Position=UDim2.new(0,x,.5,0)
+			searchBar.Size=UDim2.fromOffset(w,28)
 		end
 		titleRow:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncSearchPos)
+		frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncSearchPos)
 		task.defer(syncSearchPos)
 	end
 
@@ -384,7 +401,7 @@ return function(ctx)
 
 	mk("Frame",frame,{
 		Size=UDim2.new(1,-28,0,1),
-		Position=UDim2.fromOffset(14,38),
+		Position=UDim2.fromOffset(14,46),
 		BackgroundColor3=Color3.fromRGB(30,30,34),
 		BorderSizePixel=0,
 		ZIndex=5
@@ -430,8 +447,8 @@ return function(ctx)
 	})
 
 	mk("Frame",menuGroup,{
-		Size=UDim2.new(0,1,1,-58),
-		Position=UDim2.new(1,-126,0,46),
+		Size=UDim2.new(0,1,1,-66),
+		Position=UDim2.new(1,-126,0,54),
 		BackgroundColor3=Color3.fromRGB(30,30,34),
 		BorderSizePixel=0,
 		ZIndex=4
@@ -439,8 +456,8 @@ return function(ctx)
 
 	local sidebar=mk("Frame",menuGroup,{
 		Name="Sidebar",
-		Size=UDim2.new(0,106,1,-60),
-		Position=UDim2.new(1,-116,0,46),
+		Size=UDim2.new(0,106,1,-68),
+		Position=UDim2.new(1,-116,0,54),
 		BackgroundTransparency=1,
 		ZIndex=4
 	})
@@ -467,8 +484,8 @@ return function(ctx)
 
 	local pagesHolder=mk("Frame",menuGroup,{
 		Name="Pages",
-		Size=UDim2.new(1,-150,1,-60),
-		Position=UDim2.fromOffset(14,46),
+		Size=UDim2.new(1,-150,1,-68),
+		Position=UDim2.fromOffset(14,54),
 		BackgroundTransparency=1,
 		ClipsDescendants=true,
 		ZIndex=4
@@ -1198,6 +1215,10 @@ return function(ctx)
 			clearSearchCols()
 		end
 
+		local function matchActiveLang(val,q)
+			return lowerU(tr(val)):find(q,1,true)~=nil
+		end
+
 		applySearch=function()
 			restoreSearch()
 			local raw=searchBox.Text:gsub("^%s+",""):gsub("%s+$","")
@@ -1229,7 +1250,7 @@ return function(ctx)
 
 			local groups,groupOrder={},{}
 			for _,it in ipairs(ctx.searchReg) do
-				if matchQuery(it.name,q) or matchQuery(it.sec,q) or matchQuery(it.tab,q) then
+				if matchActiveLang(it.name,q) or matchActiveLang(it.sec,q) or matchActiveLang(it.tab,q) then
 					local key=tr(it.tab).." · "..tr(it.sec)
 					if not groups[key] then
 						groups[key]={}
