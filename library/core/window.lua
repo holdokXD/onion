@@ -1265,6 +1265,7 @@ return function(ctx)
 		end
 
 		local function matchActiveLang(val,q)
+			if val==nil then return false end
 			return lowerU(tr(val)):find(q,1,true)~=nil
 		end
 
@@ -1284,7 +1285,7 @@ return function(ctx)
 			if not obj:IsA("Frame") or obj.BackgroundTransparency<0.99 then return false end
 			if obj:FindFirstChildOfClass("UIStroke") then return false end
 			for _,c in ipairs(obj:GetChildren()) do
-				if c:IsA("TextLabel") or c:IsA("TextButton") or c:IsA("TextBox") then
+				if c:IsA("TextLabel") or c:IsA("TextButton") or c:IsA("TextBox") or c:IsA("ImageLabel") or c:IsA("ImageButton") then
 					return false
 				end
 			end
@@ -1337,7 +1338,7 @@ return function(ctx)
 			end
 
 			local groups,groupOrder={},{}
-			local knownObjs,pickedObjs={},{}
+			local regObjs,pickedObjs={},{}
 
 			local function addMatch(obj,tabVal,secVal)
 				if not obj or not obj.Parent or pickedObjs[obj] then return end
@@ -1353,24 +1354,9 @@ return function(ctx)
 
 			for _,it in ipairs(ctx.searchReg) do
 				if it.obj and it.obj.Parent then
-					knownObjs[it.obj]=true
-					local cur=it.obj.Parent
-					while cur and cur~=pagesHolder do
-						knownObjs[cur]=true
-						cur=cur.Parent
-					end
-					if matchActiveLang(it.name,q) or matchActiveLang(it.sec,q) or matchActiveLang(it.tab,q) then
+					regObjs[it.obj]=true
+					if matchActiveLang(it.name,q) or matchActiveLang(it.sec,q) or matchActiveLang(it.tab,q) or matchGuiText(it.obj,q) then
 						addMatch(it.obj,it.tab,it.sec)
-					end
-				end
-			end
-
-			for body in pairs(ctx.secMeta) do
-				if body and body.Parent and not body:IsDescendantOf(searchPage) then
-					local cur=body
-					while cur and cur~=pagesHolder do
-						knownObjs[cur]=true
-						cur=cur.Parent
 					end
 				end
 			end
@@ -1378,13 +1364,11 @@ return function(ctx)
 			local function scanContainer(container,meta,secMatch)
 				for _,child in ipairs(container:GetChildren()) do
 					if child:IsA("GuiObject") and child.Visible then
-						if isPureContainer(child) then
+						if regObjs[child] or pickedObjs[child] then
+						elseif isPureContainer(child) then
 							scanContainer(child,meta,secMatch)
-						elseif not knownObjs[child] then
-							if secMatch or matchGuiText(child,q) then
-								addMatch(child,meta.tab,meta.sec)
-								knownObjs[child]=true
-							end
+						elseif secMatch or matchGuiText(child,q) then
+							addMatch(child,meta.tab,meta.sec)
 						end
 					end
 				end
@@ -1397,32 +1381,49 @@ return function(ctx)
 				end
 			end
 
+			local function hasPickedAncestor(obj)
+				local cur=obj.Parent
+				while cur and cur~=pagesHolder do
+					if pickedObjs[cur] then return true end
+					cur=cur.Parent
+				end
+				return false
+			end
+
 			local colIdx=0
 			for _,key in ipairs(groupOrder) do
 				local g=groups[key]
-				local col
-				if g.full then
-					col=searchSc
-				else
-					colIdx+=1
-					col=(colIdx%2==1) and searchLeft or searchRight
+				local moveList={}
+				for _,obj in ipairs(g.items) do
+					if obj and obj.Parent and not hasPickedAncestor(obj) then
+						table.insert(moveList,obj)
+					end
 				end
-				local body=searchSec(col,key,true)
-				if body and body.Parent then
-					table.insert(searchBoxes,body.Parent)
-				end
-				for idx,obj in ipairs(g.items) do
-					local origParent=obj.Parent
-					if origParent then
-						lockSiblingOrders(origParent)
-						table.insert(ctx.movedItems,{obj=obj,parent=origParent,order=obj.LayoutOrder})
-						obj.LayoutOrder=idx
-						obj.Parent=body
+				if #moveList>0 then
+					local col
+					if g.full then
+						col=searchSc
+					else
+						colIdx+=1
+						col=(colIdx%2==1) and searchLeft or searchRight
+					end
+					local body=searchSec(col,key,true)
+					if body and body.Parent then
+						table.insert(searchBoxes,body.Parent)
+					end
+					for idx,obj in ipairs(moveList) do
+						local origParent=obj.Parent
+						if origParent then
+							lockSiblingOrders(origParent)
+							table.insert(ctx.movedItems,{obj=obj,parent=origParent,order=obj.LayoutOrder})
+							obj.LayoutOrder=idx
+							obj.Parent=body
+						end
 					end
 				end
 			end
 
-			searchEmpty.Visible=#groupOrder==0
+			searchEmpty.Visible=#searchBoxes==0
 			searchPage.Visible=true
 		end
 
