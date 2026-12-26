@@ -857,9 +857,44 @@ return function(ctx)
 	local tabs,tabOrder,tabSeq={},{},0
 	local pageTweens,hlTween={},nil
 	local settingsTab=nil
+	local searchPage,searchEmpty,restoreSearch=nil,nil,nil
+	local suppressSearch=false
 	ctx.tabs=tabs
 	ctx.tabOrder=tabOrder
 	ctx.activeTab=nil
+
+	local function cancelPageTweens()
+		for k,t in pairs(pageTweens) do
+			t:Cancel()
+			pageTweens[k]=nil
+		end
+	end
+
+	local function animatePageIn(page,offsetY)
+		if not page or not page.Parent then return end
+		if pageTweens[page] then
+			pageTweens[page]:Cancel()
+			pageTweens[page]=nil
+		end
+		page.Position=UDim2.fromOffset(0,offsetY or 14)
+		page.Visible=true
+		pageTweens[page]=tw(page,.22,{Position=UDim2.fromOffset(0,0)},Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+	end
+
+	local function clearSearchSilent()
+		if searchBox.Text~="" then
+			suppressSearch=true
+			searchBox.Text=""
+			suppressSearch=false
+		end
+		if restoreSearch then restoreSearch() end
+		searchClear.Visible=false
+		if searchPage then
+			searchPage.Visible=false
+			searchPage.Position=UDim2.fromOffset(0,0)
+		end
+		if searchEmpty then searchEmpty.Visible=false end
+	end
 
 	local function layoutTabs()
 		local anyIcon=false
@@ -885,23 +920,20 @@ return function(ctx)
 	end
 
 	function ctx.showEmptyPage()
-		if searchBox.Text~="" then searchBox.Text="" end
+		clearSearchSilent()
 		ctx.closePopup()
 		tabSeq+=1
 		ctx.activeTab=nil
-		for k,t in pairs(pageTweens) do
-			t:Cancel()
-			pageTweens[k]=nil
-		end
+		cancelPageTweens()
 		if hlTween then hlTween:Cancel() hlTween=nil end
 		tabHighlight.Visible=false
 		for _,t in pairs(tabs) do
 			t.page.Visible=false
-			t.page.Position=UDim2.fromScale(0,0)
+			t.page.Position=UDim2.fromOffset(0,0)
 			tw(t.txt,.2,{TextColor3=Color3.fromRGB(122,122,130)},Enum.EasingStyle.Quad)
 			if t.icon then tw(t.icon,.2,{ImageColor3=Color3.fromRGB(122,122,130)},Enum.EasingStyle.Quad) end
 		end
-		emptyPage.Visible=true
+		animatePageIn(emptyPage,12)
 	end
 
 	function ctx.selectTab(name)
@@ -910,30 +942,33 @@ return function(ctx)
 			ctx.showEmptyPage()
 			return
 		end
-		if searchBox.Text~="" then searchBox.Text="" end
-		if ctx.activeTab==key then return end
+		local wasSearching=(searchPage and searchPage.Visible) or searchBox.Text~=""
+		if not wasSearching and ctx.activeTab==key then return end
+
 		ctx.closePopup()
 		emptyPage.Visible=false
 		tabSeq+=1
-		local seq=tabSeq
+
+		if wasSearching then
+			searchBox:ReleaseFocus()
+			clearSearchSilent()
+		end
+
 		local prev=ctx.activeTab and tabs[ctx.activeTab]
 		local nxt=tabs[key]
 		ctx.activeTab=key
 
-		for k,t in pairs(pageTweens) do
-			t:Cancel()
-			pageTweens[k]=nil
-		end
+		cancelPageTweens()
 		if hlTween then hlTween:Cancel() hlTween=nil end
 
 		for k,t in pairs(tabs) do
 			local on=k==key
 			local col=on and Color3.fromRGB(236,236,242) or Color3.fromRGB(122,122,130)
-			tw(t.txt,.2,{TextColor3=col},Enum.EasingStyle.Quad)
-			if t.icon then tw(t.icon,.2,{ImageColor3=col},Enum.EasingStyle.Quad) end
-			if k~=key and (not prev or k~=prev.key) then
+			tw(t.txt,.18,{TextColor3=col},Enum.EasingStyle.Quad)
+			if t.icon then tw(t.icon,.18,{ImageColor3=col},Enum.EasingStyle.Quad) end
+			if k~=key then
 				t.page.Visible=false
-				t.page.Position=UDim2.fromScale(0,0)
+				t.page.Position=UDim2.fromOffset(0,0)
 			end
 		end
 
@@ -941,28 +976,18 @@ return function(ctx)
 		tabHighlight.Visible=true
 		if not prev then
 			tabHighlight.Position=targetPos
-			nxt.page.Position=UDim2.fromScale(0,0)
+			nxt.page.Position=UDim2.fromOffset(0,0)
 			nxt.page.Visible=true
 			return
 		end
 
-		hlTween=tw(tabHighlight,.26,{Position=targetPos})
+		hlTween=tw(tabHighlight,.24,{Position=targetPos},Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 
-		local dir=nxt.order>prev.order and 1 or -1
-		prev.page.Position=UDim2.fromScale(0,0)
-		prev.page.Visible=true
-		nxt.page.Position=UDim2.fromScale(0,dir*1.04)
-		nxt.page.Visible=true
-
-		pageTweens["prev"]=tw(prev.page,.26,{Position=UDim2.fromScale(0,-dir*1.04)})
-		local nt=tw(nxt.page,.26,{Position=UDim2.fromScale(0,0)})
-		pageTweens[nxt.key]=nt
-		nt.Completed:Connect(function()
-			if seq==tabSeq and prev.page~=nxt.page and prev.page.Parent then
-				prev.page.Visible=false
-				prev.page.Position=UDim2.fromScale(0,0)
-			end
-		end)
+		local offsetY=14
+		if not wasSearching and prev~=nxt then
+			offsetY=(nxt.order>prev.order and 1 or -1)*18
+		end
+		animatePageIn(nxt.page,offsetY)
 	end
 
 	function ctx.selectTabByIndex(idx)
@@ -1210,7 +1235,7 @@ return function(ctx)
 
 	local applySearch
 	do
-		local searchPage=mk("Frame",pagesHolder,{
+		searchPage=mk("Frame",pagesHolder,{
 			Name="SearchPage",
 			Size=UDim2.fromScale(1,1),
 			BackgroundTransparency=1,
@@ -1218,7 +1243,7 @@ return function(ctx)
 			ZIndex=7
 		})
 		local searchLeft,searchRight,searchSec,searchSc=ctx.createColumns(searchPage,true)
-		local searchEmpty=lbl(searchPage,":(",UDim2.fromScale(1,1),UDim2.new(),C.SUB,42,Enum.Font.GothamBold,Enum.TextXAlignment.Center,8)
+		searchEmpty=lbl(searchPage,":(",UDim2.fromScale(1,1),UDim2.new(),C.SUB,42,Enum.Font.GothamBold,Enum.TextXAlignment.Center,8)
 		searchEmpty.Visible=false
 		local searchBoxes={}
 
@@ -1230,10 +1255,11 @@ return function(ctx)
 			searchSc.CanvasPosition=Vector2.new(0,0)
 		end
 
-		local function restoreSearch()
+		restoreSearch=function()
 			for _,it in ipairs(ctx.movedItems) do
 				local targetParent=it.parent or it.body
 				if it.obj and it.obj.Parent and targetParent and targetParent.Parent then
+					if it.size then it.obj.Size=it.size end
 					it.obj.LayoutOrder=it.order
 					it.obj.Parent=targetParent
 				end
@@ -1272,11 +1298,32 @@ return function(ctx)
 		local function matchGuiText(obj,q)
 			if (obj:IsA("TextLabel") or obj:IsA("TextButton")) and obj.Visible and obj.Text~="" then
 				if lowerU(obj.Text):find(q,1,true) then return true end
+			elseif obj:IsA("TextBox") and obj.Visible then
+				if (obj.Text~="" and lowerU(obj.Text):find(q,1,true)) or (obj.PlaceholderText~="" and lowerU(obj.PlaceholderText):find(q,1,true)) then
+					return true
+				end
 			end
 			for _,d in ipairs(obj:GetDescendants()) do
 				if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Visible and d.Text~="" then
 					if lowerU(d.Text):find(q,1,true) then return true end
+				elseif d:IsA("TextBox") and d.Visible then
+					if (d.Text~="" and lowerU(d.Text):find(q,1,true)) or (d.PlaceholderText~="" and lowerU(d.PlaceholderText):find(q,1,true)) then
+						return true
+					end
 				end
+			end
+			return false
+		end
+
+		local function isSearchableItem(obj)
+			if obj.Size.Y.Scale>0 then return false end
+			if obj.Size.X.Scale==0 and obj.Size.X.Offset<=4 then return false end
+			if obj.Size.Y.Scale==0 and obj.Size.Y.Offset<=4 and obj.AutomaticSize==Enum.AutomaticSize.None then return false end
+			if (obj:IsA("TextLabel") or obj:IsA("TextButton")) and obj.Visible and obj.Text~="" then return true end
+			if obj:IsA("TextBox") and obj.Visible and (obj.Text~="" or obj.PlaceholderText~="") then return true end
+			for _,d in ipairs(obj:GetDescendants()) do
+				if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Visible and d.Text~="" then return true end
+				if d:IsA("TextBox") and d.Visible and (d.Text~="" or d.PlaceholderText~="") then return true end
 			end
 			return false
 		end
@@ -1309,18 +1356,30 @@ return function(ctx)
 		end
 
 		applySearch=function()
+			if suppressSearch then return end
+			local wasSearching=searchPage.Visible
 			restoreSearch()
 			local raw=searchBox.Text:gsub("^%s+",""):gsub("%s+$","")
 			searchClear.Visible=raw~=""
 			if raw=="" then
+				cancelPageTweens()
 				searchPage.Visible=false
+				searchPage.Position=UDim2.fromOffset(0,0)
 				searchEmpty.Visible=false
 				if ctx.activeTab and tabs[ctx.activeTab] then
 					emptyPage.Visible=false
-					tabs[ctx.activeTab].page.Visible=true
-					tabs[ctx.activeTab].page.Position=UDim2.fromScale(0,0)
+					if wasSearching then
+						animatePageIn(tabs[ctx.activeTab].page,12)
+					else
+						tabs[ctx.activeTab].page.Visible=true
+						tabs[ctx.activeTab].page.Position=UDim2.fromOffset(0,0)
+					end
 				else
-					emptyPage.Visible=true
+					if wasSearching then
+						animatePageIn(emptyPage,12)
+					else
+						emptyPage.Visible=true
+					end
 				end
 				return
 			end
@@ -1328,13 +1387,10 @@ return function(ctx)
 			ctx.closePopup()
 			emptyPage.Visible=false
 			local q=lowerU(raw)
-			for k,t in pairs(pageTweens) do
-				t:Cancel()
-				pageTweens[k]=nil
-			end
+			cancelPageTweens()
 			for _,t in pairs(tabs) do
 				t.page.Visible=false
-				t.page.Position=UDim2.fromScale(0,0)
+				t.page.Position=UDim2.fromOffset(0,0)
 			end
 
 			local groups,groupOrder={},{}
@@ -1367,7 +1423,7 @@ return function(ctx)
 						if regObjs[child] or pickedObjs[child] then
 						elseif isPureContainer(child) then
 							scanContainer(child,meta,secMatch)
-						elseif secMatch or matchGuiText(child,q) then
+						elseif isSearchableItem(child) and (secMatch or matchGuiText(child,q)) then
 							addMatch(child,meta.tab,meta.sec)
 						end
 					end
@@ -1415,7 +1471,11 @@ return function(ctx)
 						local origParent=obj.Parent
 						if origParent then
 							lockSiblingOrders(origParent)
-							table.insert(ctx.movedItems,{obj=obj,parent=origParent,order=obj.LayoutOrder})
+							local origSize=obj.Size
+							table.insert(ctx.movedItems,{obj=obj,parent=origParent,order=obj.LayoutOrder,size=origSize})
+							if origSize.X.Scale<1 or origSize.X.Offset~=0 then
+								obj.Size=UDim2.new(1,0,origSize.Y.Scale,origSize.Y.Offset)
+							end
 							obj.LayoutOrder=idx
 							obj.Parent=body
 						end
@@ -1424,7 +1484,12 @@ return function(ctx)
 			end
 
 			searchEmpty.Visible=#searchBoxes==0
-			searchPage.Visible=true
+			if not wasSearching then
+				animatePageIn(searchPage,10)
+			else
+				searchPage.Position=UDim2.fromOffset(0,0)
+				searchPage.Visible=true
+			end
 		end
 
 		searchBox:GetPropertyChangedSignal("Text"):Connect(applySearch)
