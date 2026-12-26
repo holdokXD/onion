@@ -1232,13 +1232,36 @@ return function(ctx)
 
 		local function restoreSearch()
 			for _,it in ipairs(ctx.movedItems) do
-				if it.obj.Parent and it.body.Parent then
+				local targetParent=it.parent or it.body
+				if it.obj and it.obj.Parent and targetParent and targetParent.Parent then
 					it.obj.LayoutOrder=it.order
-					it.obj.Parent=it.body
+					it.obj.Parent=targetParent
 				end
 			end
 			table.clear(ctx.movedItems)
 			clearSearchCols()
+		end
+
+		local function lockSiblingOrders(parent)
+			if not parent then return end
+			local items={}
+			local seen,needFix={},false
+			for idx,c in ipairs(parent:GetChildren()) do
+				if c:IsA("GuiObject") then
+					local o=c.LayoutOrder
+					if seen[o] then needFix=true end
+					seen[o]=true
+					table.insert(items,{obj=c,order=o,idx=idx})
+				end
+			end
+			if not needFix then return end
+			table.sort(items,function(a,b)
+				if a.order~=b.order then return a.order<b.order end
+				return a.idx<b.idx
+			end)
+			for i,v in ipairs(items) do
+				v.obj.LayoutOrder=i
+			end
 		end
 
 		local function matchActiveLang(val,q)
@@ -1257,11 +1280,28 @@ return function(ctx)
 			return false
 		end
 
-		local function isFullBody(b)
-			local cur=b
+		local function isPureContainer(obj)
+			if not obj:IsA("Frame") or obj.BackgroundTransparency<0.99 then return false end
+			if obj:FindFirstChildOfClass("UIStroke") then return false end
+			for _,c in ipairs(obj:GetChildren()) do
+				if c:IsA("TextLabel") or c:IsA("TextButton") or c:IsA("TextBox") then
+					return false
+				end
+			end
+			if obj:FindFirstChildOfClass("UIListLayout") or obj:FindFirstChildOfClass("UIGridLayout") then return true end
+			for _,c in ipairs(obj:GetChildren()) do
+				if c:IsA("Frame") and (c:FindFirstChildOfClass("UIListLayout") or c:FindFirstChildOfClass("UIGridLayout")) then
+					return true
+				end
+			end
+			return false
+		end
+
+		local function isFullObj(obj)
+			local cur=obj
 			while cur and cur~=pagesHolder do
 				local m=ctx.secMeta[cur]
-				if m then return m.full==true end
+				if m and m.full then return true end
 				cur=cur.Parent
 			end
 			return false
@@ -1297,7 +1337,20 @@ return function(ctx)
 			end
 
 			local groups,groupOrder={},{}
-			local knownObjs={}
+			local knownObjs,pickedObjs={},{}
+
+			local function addMatch(obj,tabVal,secVal)
+				if not obj or not obj.Parent or pickedObjs[obj] then return end
+				pickedObjs[obj]=true
+				local key=tr(tabVal).." · "..tr(secVal)
+				if not groups[key] then
+					groups[key]={items={},full=false}
+					table.insert(groupOrder,key)
+				end
+				if isFullObj(obj) then groups[key].full=true end
+				table.insert(groups[key].items,obj)
+			end
+
 			for _,it in ipairs(ctx.searchReg) do
 				if it.obj and it.obj.Parent then
 					knownObjs[it.obj]=true
@@ -1307,13 +1360,32 @@ return function(ctx)
 						cur=cur.Parent
 					end
 					if matchActiveLang(it.name,q) or matchActiveLang(it.sec,q) or matchActiveLang(it.tab,q) then
-						local key=tr(it.tab).." · "..tr(it.sec)
-						if not groups[key] then
-							groups[key]={items={},full=false}
-							table.insert(groupOrder,key)
+						addMatch(it.obj,it.tab,it.sec)
+					end
+				end
+			end
+
+			for body in pairs(ctx.secMeta) do
+				if body and body.Parent and not body:IsDescendantOf(searchPage) then
+					local cur=body
+					while cur and cur~=pagesHolder do
+						knownObjs[cur]=true
+						cur=cur.Parent
+					end
+				end
+			end
+
+			local function scanContainer(container,meta,secMatch)
+				for _,child in ipairs(container:GetChildren()) do
+					if child:IsA("GuiObject") and child.Visible then
+						if isPureContainer(child) then
+							scanContainer(child,meta,secMatch)
+						elseif not knownObjs[child] then
+							if secMatch or matchGuiText(child,q) then
+								addMatch(child,meta.tab,meta.sec)
+								knownObjs[child]=true
+							end
 						end
-						if isFullBody(it.body) then groups[key].full=true end
-						table.insert(groups[key].items,it)
 					end
 				end
 			end
@@ -1321,20 +1393,7 @@ return function(ctx)
 			for body,meta in pairs(ctx.secMeta) do
 				if body and body.Parent and not body:IsDescendantOf(searchPage) then
 					local secMatch=matchActiveLang(meta.sec,q) or matchActiveLang(meta.tab,q)
-					for _,child in ipairs(body:GetChildren()) do
-						if child:IsA("GuiObject") and child.Visible and not knownObjs[child] then
-							if secMatch or matchGuiText(child,q) then
-								local key=tr(meta.tab).." · "..tr(meta.sec)
-								if not groups[key] then
-									groups[key]={items={},full=false}
-									table.insert(groupOrder,key)
-								end
-								if meta.full then groups[key].full=true end
-								table.insert(groups[key].items,{obj=child,body=body,order=child.LayoutOrder})
-								knownObjs[child]=true
-							end
-						end
-					end
+					scanContainer(body,meta,secMatch)
 				end
 			end
 
@@ -1352,9 +1411,14 @@ return function(ctx)
 				if body and body.Parent then
 					table.insert(searchBoxes,body.Parent)
 				end
-				for _,it in ipairs(g.items) do
-					it.obj.Parent=body
-					table.insert(ctx.movedItems,it)
+				for idx,obj in ipairs(g.items) do
+					local origParent=obj.Parent
+					if origParent then
+						lockSiblingOrders(origParent)
+						table.insert(ctx.movedItems,{obj=obj,parent=origParent,order=obj.LayoutOrder})
+						obj.LayoutOrder=idx
+						obj.Parent=body
+					end
 				end
 			end
 
