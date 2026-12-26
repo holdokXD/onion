@@ -6,6 +6,11 @@ return function(ctx)
 
 	return function(wOpts)
 		wOpts=type(wOpts)=="table" and wOpts or {}
+		if wOpts.KeySystem~=true then
+			if type(wOpts.OnSuccess)=="function" then pcall(wOpts.OnSuccess) end
+			if ctx.releaseWelcome then ctx.releaseWelcome() end
+			return
+		end
 		if ctx.holdWelcome then ctx.holdWelcome() end
 
 		local welcomeGui=mk("ScreenGui",ctx.onion,{
@@ -157,8 +162,6 @@ return function(ctx)
 			ZIndex=5
 		})
 
-		local keyOn=wOpts.KeySystem==true
-
 		local authCard=mk("Frame",leftCol,{
 			Position=UDim2.fromOffset(0,0),
 			Size=UDim2.new(1,0,.5,-4),
@@ -170,9 +173,8 @@ return function(ctx)
 		round(authCard,16)
 		strokeOf(authCard,rgb(30,30,35))
 
-		local authTitleText=keyOn and {"Key System","Ключ-система"} or {"Launch","Запуск"}
-		local authTitle=lbl(authCard,tr(authTitleText),UDim2.new(1,-20,0,18),UDim2.fromOffset(10,5),C.SUB,11,Enum.Font.GothamSemibold,nil,7)
-		bindText(authTitle,authTitleText)
+		local authTitle=lbl(authCard,tr({"Key System","Ключ-система"}),UDim2.new(1,-20,0,18),UDim2.fromOffset(10,5),C.SUB,11,Enum.Font.GothamSemibold,nil,7)
+		bindText(authTitle,{"Key System","Ключ-система"})
 
 		mk("Frame",authCard,{
 			Size=UDim2.new(1,-20,0,1),
@@ -189,194 +191,172 @@ return function(ctx)
 			ZIndex=6
 		})
 
-		if not keyOn then
-			local launchBtn=mk("TextButton",authBody,{
-				AnchorPoint=vec2(0,.5),
-				Position=UDim2.fromScale(0,.5),
-				Size=UDim2.new(1,0,0,34),
+		local keyWrap=mk("Frame",authBody,{
+			AnchorPoint=vec2(0,.5),
+			Position=UDim2.fromScale(0,.5),
+			Size=UDim2.new(1,0,0,68),
+			BackgroundTransparency=1,
+			ZIndex=6
+		})
+
+		local inputWrap=mk("Frame",keyWrap,{
+			Position=UDim2.fromOffset(0,0),
+			Size=UDim2.new(1,0,0,32),
+			BackgroundColor3=C.BG,
+			BorderSizePixel=0,
+			ZIndex=6
+		})
+		round(inputWrap,10)
+		local inputStroke=strokeOf(inputWrap)
+
+		local keyFile=K.CFG_DIR.."/_key.txt"
+		local savedKey=""
+		if wOpts.SaveKey~=false and ctx.hasFS and isfile(keyFile) then
+			local ok,data=pcall(readfile,keyFile)
+			if ok and type(data)=="string" then
+				savedKey=data:gsub("^%s+",""):gsub("%s+$","")
+			end
+		end
+
+		local keyBox=mk("TextBox",inputWrap,{
+			Position=UDim2.fromOffset(10,0),
+			Size=UDim2.new(1,-20,1,0),
+			BackgroundTransparency=1,
+			BorderSizePixel=0,
+			Text=savedKey,
+			PlaceholderText=tr({"Enter key...","Введите ключ..."}),
+			PlaceholderColor3=C.DIM,
+			TextColor3=C.TXT,
+			TextSize=11,
+			Font=Enum.Font.GothamMedium,
+			TextXAlignment=Enum.TextXAlignment.Center,
+			ClearTextOnFocus=false,
+			ZIndex=7
+		})
+		bindText(keyBox,{"Enter key...","Введите ключ..."},"PlaceholderText")
+
+		local keyState="idle"
+		keyBox.Focused:Connect(function()
+			if keyState=="idle" then
+				tw(inputStroke,.16,{Color=rgb(72,72,82),Transparency=0},Enum.EasingStyle.Quad)
+			end
+		end)
+		keyBox.FocusLost:Connect(function()
+			if keyState=="idle" then
+				tw(inputStroke,.16,{Color=C.STROKE,Transparency=.1},Enum.EasingStyle.Quad)
+			end
+		end)
+
+		local hasGetKey=type(wOpts.KeyUrl)=="string" and wOpts.KeyUrl~=""
+		local btnsRow=mk("Frame",keyWrap,{
+			Position=UDim2.fromOffset(0,38),
+			Size=UDim2.new(1,0,0,30),
+			BackgroundTransparency=1,
+			ZIndex=6
+		})
+
+		local checkBtn=mk("TextButton",btnsRow,{
+			Size=hasGetKey and UDim2.new(.5,-3,1,0) or UDim2.fromScale(1,1),
+			BackgroundColor3=C.BG,
+			BorderSizePixel=0,
+			Text="",
+			AutoButtonColor=false,
+			ZIndex=6
+		})
+		round(checkBtn,9)
+		strokeOf(checkBtn)
+		hoverBg(checkBtn,C.BG,C.HOV)
+		attachButtonSheen(checkBtn,9)
+
+		local checkLbl=lbl(checkBtn,tr({"Check Key","Проверить"}),UDim2.fromScale(1,1),UDim2.new(),C.TXT,11,Enum.Font.GothamSemibold,Enum.TextXAlignment.Center,8)
+		bindText(checkLbl,{"Check Key","Проверить"})
+
+		if hasGetKey then
+			local getBtn=mk("TextButton",btnsRow,{
+				Position=UDim2.new(.5,3,0,0),
+				Size=UDim2.new(.5,-3,1,0),
 				BackgroundColor3=C.BG,
 				BorderSizePixel=0,
 				Text="",
 				AutoButtonColor=false,
 				ZIndex=6
 			})
-			round(launchBtn,10)
-			strokeOf(launchBtn)
-			hoverBg(launchBtn,C.BG,C.HOV)
-			attachButtonSheen(launchBtn,10)
+			round(getBtn,9)
+			local gStroke=strokeOf(getBtn)
+			hoverBg(getBtn,C.BG,C.HOV)
+			attachButtonSheen(getBtn,9)
 
-			local launchLbl=lbl(launchBtn,tr({"Launch","Запустить"}),UDim2.fromScale(1,1),UDim2.new(),C.TXT,12,Enum.Font.GothamSemibold,Enum.TextXAlignment.Center,8)
-			bindText(launchLbl,{"Launch","Запустить"})
+			local getLbl=lbl(getBtn,tr({"Get Key","Получить"}),UDim2.fromScale(1,1),UDim2.new(),C.TXT,11,Enum.Font.GothamSemibold,Enum.TextXAlignment.Center,8)
+			bindText(getLbl,{"Get Key","Получить"})
 
-			launchBtn.Activated:Connect(finishWelcome)
-		else
-			local keyWrap=mk("Frame",authBody,{
-				AnchorPoint=vec2(0,.5),
-				Position=UDim2.fromScale(0,.5),
-				Size=UDim2.new(1,0,0,68),
-				BackgroundTransparency=1,
-				ZIndex=6
-			})
-
-			local inputWrap=mk("Frame",keyWrap,{
-				Position=UDim2.fromOffset(0,0),
-				Size=UDim2.new(1,0,0,32),
-				BackgroundColor3=C.BG,
-				BorderSizePixel=0,
-				ZIndex=6
-			})
-			round(inputWrap,10)
-			local inputStroke=strokeOf(inputWrap)
-
-			local keyFile=K.CFG_DIR.."/_key.txt"
-			local savedKey=""
-			if wOpts.SaveKey~=false and ctx.hasFS and isfile(keyFile) then
-				local ok,data=pcall(readfile,keyFile)
-				if ok and type(data)=="string" then
-					savedKey=data:gsub("^%s+",""):gsub("%s+$","")
-				end
-			end
-
-			local keyBox=mk("TextBox",inputWrap,{
-				Position=UDim2.fromOffset(10,0),
-				Size=UDim2.new(1,-20,1,0),
-				BackgroundTransparency=1,
-				BorderSizePixel=0,
-				Text=savedKey,
-				PlaceholderText=tr({"Enter key...","Введите ключ..."}),
-				PlaceholderColor3=C.DIM,
-				TextColor3=C.TXT,
-				TextSize=11,
-				Font=Enum.Font.GothamMedium,
-				TextXAlignment=Enum.TextXAlignment.Center,
-				ClearTextOnFocus=false,
-				ZIndex=7
-			})
-			bindText(keyBox,{"Enter key...","Введите ключ..."},"PlaceholderText")
-
-			local keyState="idle"
-			keyBox.Focused:Connect(function()
-				if keyState=="idle" then
-					tw(inputStroke,.16,{Color=rgb(72,72,82),Transparency=0},Enum.EasingStyle.Quad)
-				end
-			end)
-			keyBox.FocusLost:Connect(function()
-				if keyState=="idle" then
-					tw(inputStroke,.16,{Color=C.STROKE,Transparency=.1},Enum.EasingStyle.Quad)
-				end
-			end)
-
-			local hasGetKey=type(wOpts.KeyUrl)=="string" and wOpts.KeyUrl~=""
-			local btnsRow=mk("Frame",keyWrap,{
-				Position=UDim2.fromOffset(0,38),
-				Size=UDim2.new(1,0,0,30),
-				BackgroundTransparency=1,
-				ZIndex=6
-			})
-
-			local checkBtn=mk("TextButton",btnsRow,{
-				Size=hasGetKey and UDim2.new(.5,-3,1,0) or UDim2.fromScale(1,1),
-				BackgroundColor3=C.BG,
-				BorderSizePixel=0,
-				Text="",
-				AutoButtonColor=false,
-				ZIndex=6
-			})
-			round(checkBtn,9)
-			strokeOf(checkBtn)
-			hoverBg(checkBtn,C.BG,C.HOV)
-			attachButtonSheen(checkBtn,9)
-
-			local checkLbl=lbl(checkBtn,tr({"Check Key","Проверить"}),UDim2.fromScale(1,1),UDim2.new(),C.TXT,11,Enum.Font.GothamSemibold,Enum.TextXAlignment.Center,8)
-			bindText(checkLbl,{"Check Key","Проверить"})
-
-			if hasGetKey then
-				local getBtn=mk("TextButton",btnsRow,{
-					Position=UDim2.new(.5,3,0,0),
-					Size=UDim2.new(.5,-3,1,0),
-					BackgroundColor3=C.BG,
-					BorderSizePixel=0,
-					Text="",
-					AutoButtonColor=false,
-					ZIndex=6
-				})
-				round(getBtn,9)
-				local gStroke=strokeOf(getBtn)
-				hoverBg(getBtn,C.BG,C.HOV)
-				attachButtonSheen(getBtn,9)
-
-				local getLbl=lbl(getBtn,tr({"Get Key","Получить"}),UDim2.fromScale(1,1),UDim2.new(),C.TXT,11,Enum.Font.GothamSemibold,Enum.TextXAlignment.Center,8)
-				bindText(getLbl,{"Get Key","Получить"})
-
-				local gSeq=0
-				getBtn.Activated:Connect(function()
-					if ctx.copyClip(wOpts.KeyUrl) then
-						gSeq+=1
-						local seq=gSeq
-						getLbl.Text=tr({"Copied","Скопировано"})
-						tw(gStroke,.14,{Color=C.ON,Transparency=0},Enum.EasingStyle.Quad)
-						task.delay(1.3,function()
-							if seq==gSeq and getBtn.Parent then
-								getLbl.Text=tr({"Get Key","Получить"})
-								tw(gStroke,.18,{Color=C.STROKE,Transparency=.1},Enum.EasingStyle.Quad)
-							end
-						end)
-					end
-				end)
-			end
-
-			local function validateKey(input)
-				local k=(input or ""):gsub("^%s+",""):gsub("%s+$","")
-				if k=="" then return false end
-				if type(wOpts.CheckKey)=="function" then
-					local ok,res=pcall(wOpts.CheckKey,k)
-					return ok and res==true
-				end
-				if type(wOpts.Keys)=="table" then
-					for _,v in ipairs(wOpts.Keys) do
-						if tostring(v)==k then return true end
-					end
-					return false
-				end
-				if wOpts.Key~=nil then
-					return tostring(wOpts.Key)==k
-				end
-				return true
-			end
-
-			local errSeq=0
-			local function trySubmit()
-				local raw=keyBox.Text:gsub("^%s+",""):gsub("%s+$","")
-				if validateKey(raw) then
-					keyState="ok"
-					if wOpts.SaveKey~=false and ctx.hasFS and raw~="" then
-						ctx.ensureFolder(K.CFG_DIR)
-						pcall(writefile,keyFile,raw)
-					end
-					tw(inputWrap,.18,{BackgroundColor3=rgb(20,54,28)},Enum.EasingStyle.Quad)
-					tw(inputStroke,.18,{Color=C.ON,Transparency=0},Enum.EasingStyle.Quad)
-					task.delay(.28,finishWelcome)
-				else
-					keyState="err"
-					errSeq+=1
-					local seq=errSeq
-					tw(inputWrap,.14,{BackgroundColor3=rgb(58,18,22)},Enum.EasingStyle.Quad)
-					tw(inputStroke,.14,{Color=rgb(235,72,72),Transparency=0},Enum.EasingStyle.Quad)
-					task.delay(.85,function()
-						if seq==errSeq and keyState=="err" and inputWrap.Parent then
-							keyState="idle"
-							tw(inputWrap,.22,{BackgroundColor3=C.BG},Enum.EasingStyle.Quad)
-							tw(inputStroke,.22,{Color=C.STROKE,Transparency=.1},Enum.EasingStyle.Quad)
+			local gSeq=0
+			getBtn.Activated:Connect(function()
+				if ctx.copyClip(wOpts.KeyUrl) then
+					gSeq+=1
+					local seq=gSeq
+					getLbl.Text=tr({"Copied","Скопировано"})
+					tw(gStroke,.14,{Color=C.ON,Transparency=0},Enum.EasingStyle.Quad)
+					task.delay(1.3,function()
+						if seq==gSeq and getBtn.Parent then
+							getLbl.Text=tr({"Get Key","Получить"})
+							tw(gStroke,.18,{Color=C.STROKE,Transparency=.1},Enum.EasingStyle.Quad)
 						end
 					end)
 				end
-			end
-
-			checkBtn.Activated:Connect(trySubmit)
-			keyBox.FocusLost:Connect(function(enter)
-				if enter then trySubmit() end
 			end)
 		end
+
+		local function validateKey(input)
+			local k=(input or ""):gsub("^%s+",""):gsub("%s+$","")
+			if k=="" then return false end
+			if type(wOpts.CheckKey)=="function" then
+				local ok,res=pcall(wOpts.CheckKey,k)
+				return ok and res==true
+			end
+			if type(wOpts.Keys)=="table" then
+				for _,v in ipairs(wOpts.Keys) do
+					if tostring(v)==k then return true end
+				end
+				return false
+			end
+			if wOpts.Key~=nil then
+				return tostring(wOpts.Key)==k
+			end
+			return true
+		end
+
+		local errSeq=0
+		local function trySubmit()
+			local raw=keyBox.Text:gsub("^%s+",""):gsub("%s+$","")
+			if validateKey(raw) then
+				keyState="ok"
+				if wOpts.SaveKey~=false and ctx.hasFS and raw~="" then
+					ctx.ensureFolder(K.CFG_DIR)
+					pcall(writefile,keyFile,raw)
+				end
+				tw(inputWrap,.18,{BackgroundColor3=rgb(20,54,28)},Enum.EasingStyle.Quad)
+				tw(inputStroke,.18,{Color=C.ON,Transparency=0},Enum.EasingStyle.Quad)
+				task.delay(.28,finishWelcome)
+			else
+				keyState="err"
+				errSeq+=1
+				local seq=errSeq
+				tw(inputWrap,.14,{BackgroundColor3=rgb(58,18,22)},Enum.EasingStyle.Quad)
+				tw(inputStroke,.14,{Color=rgb(235,72,72),Transparency=0},Enum.EasingStyle.Quad)
+				task.delay(.85,function()
+					if seq==errSeq and keyState=="err" and inputWrap.Parent then
+						keyState="idle"
+						tw(inputWrap,.22,{BackgroundColor3=C.BG},Enum.EasingStyle.Quad)
+						tw(inputStroke,.22,{Color=C.STROKE,Transparency=.1},Enum.EasingStyle.Quad)
+					end
+				end)
+			end
+		end
+
+		checkBtn.Activated:Connect(trySubmit)
+		keyBox.FocusLost:Connect(function(enter)
+			if enter then trySubmit() end
+		end)
 
 		local logsCard=mk("Frame",leftCol,{
 			Position=UDim2.new(0,0,.5,4),
