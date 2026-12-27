@@ -7,7 +7,7 @@ return function(ctx)
 	local rgb,c3,v2,ud,u2,u2o,u2s=Color3.fromRGB,Color3.new,Vector2.new,UDim.new,UDim2.new,UDim2.fromOffset,UDim2.fromScale
 	local EQ,EQN,EO,EI=Enum.EasingStyle.Quad,Enum.EasingStyle.Quint,Enum.EasingDirection.Out,Enum.EasingDirection.In
 	local FB,FS,FM=Enum.Font.GothamBold,Enum.Font.GothamSemibold,Enum.Font.GothamMedium
-	local FH,FV,VC,HC,AL,AR,AX,AY,AN=Enum.FillDirection.Horizontal,Enum.FillDirection.Vertical,Enum.VerticalAlignment.Center,Enum.HorizontalAlignment.Center,Enum.TextXAlignment.Left,Enum.TextXAlignment.Right,Enum.AutomaticSize.X,Enum.AutomaticSize.Y,Enum.AutomaticSize.None
+	local FH,FV,VC,AL,AX,AY,AN=Enum.FillDirection.Horizontal,Enum.FillDirection.Vertical,Enum.VerticalAlignment.Center,Enum.TextXAlignment.Left,Enum.AutomaticSize.X,Enum.AutomaticSize.Y,Enum.AutomaticSize.None
 	local COL_DIM,COL_ACT,COL_HOV,COL_LINE=rgb(122,122,130),rgb(236,236,242),rgb(196,196,204),rgb(30,30,34)
 	local logoUrl=ctx.opts.Logo or K.LOGO or "https://github.com/holdokXD/onion/blob/main/library/image/logo.png"
 
@@ -743,10 +743,10 @@ return function(ctx)
 
 		local function hasText(obj,q)
 			local function chk(d)
-				if not d.Visible then return false end
 				if d:IsA("TextLabel") or d:IsA("TextButton") then
-					return d.Text~="" and (not q or lowerU(d.Text):find(q,1,true)~=nil)
+					return d.Visible and d.Text~="" and (not q or lowerU(d.Text):find(q,1,true)~=nil)
 				elseif d:IsA("TextBox") then
+					if not d.Visible then return false end
 					if d.Text~="" and (not q or lowerU(d.Text):find(q,1,true)) then return true end
 					return d.PlaceholderText~="" and (not q or lowerU(d.PlaceholderText):find(q,1,true)~=nil)
 				end
@@ -862,9 +862,9 @@ return function(ctx)
 						local op=obj.Parent
 						if op then
 							lockOrders(op)
-							local os=obj.Size
-							table.insert(ctx.movedItems,{obj=obj,parent=op,order=obj.LayoutOrder,size=os})
-							if os.X.Scale<1 or os.X.Offset~=0 then obj.Size=u2(1,0,os.Y.Scale,os.Y.Offset) end
+							local origSz=obj.Size
+							table.insert(ctx.movedItems,{obj=obj,parent=op,order=obj.LayoutOrder,size=origSz})
+							if origSz.X.Scale<1 or origSz.X.Offset~=0 then obj.Size=u2(1,0,origSz.Y.Scale,origSz.Y.Offset) end
 							obj.LayoutOrder,obj.Parent=idx,body
 						end
 					end
