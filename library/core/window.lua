@@ -735,7 +735,10 @@ return function(ctx)
 				end
 			end
 			if not fix then return end
-			table.sort(items,function(a,b) return a.ord~=b.ord and a.ord<b.ord or a.i<b.i end)
+			table.sort(items,function(a,b)
+				if a.ord~=b.ord then return a.ord<b.ord end
+				return a.i<b.i
+			end)
 			for i,v in ipairs(items) do v.o.LayoutOrder=i end
 		end
 
