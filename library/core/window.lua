@@ -438,13 +438,6 @@ return function(ctx)
 			end
 		end
 	end
-	local function glideX(page,dx)
-		if not (page and page.Parent) then return end
-		stopTween(page)
-		slidingPages[page]=true
-		page.Position,page.Visible=u2o(dx,0),true
-		pageTweens[page]=tw(page,.18,{Position=u2o(0,0)},EQ,EO)
-	end
 	local function clearSearchSilent()
 		if searchBox.Text~="" then
 			suppressSearch=true
@@ -532,12 +525,12 @@ return function(ctx)
 
 		if wasSearching then
 			hideOtherPages(nxt.page)
+			stopTween(nxt.page)
+			slidingPages[nxt.page]=true
 			if prev==nxt then
-				glideX(nxt.page,14)
+				nxt.page.Position,nxt.page.Visible=u2s(0,0),true
 			else
 				local dir=nxt.order>prev.order and 1 or -1
-				stopTween(nxt.page)
-				slidingPages[nxt.page]=true
 				nxt.page.Position,nxt.page.Visible=u2s(0,dir),true
 				pageTweens[nxt.page]=tw(nxt.page,.26,{Position=u2s(0,0)},EQN,EO)
 			end
@@ -787,7 +780,6 @@ return function(ctx)
 
 		applySearch=function()
 			if suppressSearch then return end
-			local wasSearching=searchPage.Visible
 			restoreSearch()
 			local raw=searchBox.Text:gsub("^%s+",""):gsub("%s+$","")
 			searchClear.Visible=raw~=""
@@ -796,7 +788,8 @@ return function(ctx)
 				searchPage.Visible,searchPage.Position,searchEmpty.Visible=false,u2s(0,0),false
 				local target=ctx.activeTab and tabs[ctx.activeTab] and tabs[ctx.activeTab].page or emptyPage
 				emptyPage.Visible=(target==emptyPage)
-				if wasSearching then glideX(target,14) else target.Position,target.Visible=u2s(0,0),true end
+				stopTween(target)
+				target.Position,target.Visible=u2s(0,0),true
 				return
 			end
 
@@ -875,7 +868,8 @@ return function(ctx)
 			end
 
 			searchEmpty.Visible=#searchBoxes==0
-			if not wasSearching then glideX(searchPage,-14) else searchPage.Position,searchPage.Visible=u2s(0,0),true end
+			stopTween(searchPage)
+			searchPage.Position,searchPage.Visible=u2s(0,0),true
 		end
 
 		searchBox:GetPropertyChangedSignal("Text"):Connect(applySearch)
