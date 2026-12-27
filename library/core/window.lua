@@ -876,9 +876,10 @@ return function(ctx)
 			pageTweens[page]:Cancel()
 			pageTweens[page]=nil
 		end
-		page.Position=UDim2.fromOffset(0,offsetY or 14)
+		local dy=math.max(0,offsetY or 10)
+		page.Position=UDim2.fromOffset(0,dy)
 		page.Visible=true
-		pageTweens[page]=tw(page,.22,{Position=UDim2.fromOffset(0,0)},Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+		pageTweens[page]=tw(page,.2,{Position=UDim2.fromOffset(0,0)},Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 	end
 
 	local function clearSearchSilent()
@@ -933,7 +934,7 @@ return function(ctx)
 			tw(t.txt,.2,{TextColor3=Color3.fromRGB(122,122,130)},Enum.EasingStyle.Quad)
 			if t.icon then tw(t.icon,.2,{ImageColor3=Color3.fromRGB(122,122,130)},Enum.EasingStyle.Quad) end
 		end
-		animatePageIn(emptyPage,12)
+		animatePageIn(emptyPage,10)
 	end
 
 	function ctx.selectTab(name)
@@ -982,12 +983,7 @@ return function(ctx)
 		end
 
 		hlTween=tw(tabHighlight,.24,{Position=targetPos},Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
-
-		local offsetY=14
-		if not wasSearching and prev~=nxt then
-			offsetY=(nxt.order>prev.order and 1 or -1)*18
-		end
-		animatePageIn(nxt.page,offsetY)
+		animatePageIn(nxt.page,10)
 	end
 
 	function ctx.selectTabByIndex(idx)
@@ -1079,7 +1075,7 @@ return function(ctx)
 			ElasticBehavior=Enum.ElasticBehavior.WhenScrollable,
 			ZIndex=5
 		})
-		mk("UIPadding",mainSc,{PaddingTop=UDim.new(0,1),PaddingBottom=UDim.new(0,4),PaddingLeft=UDim.new(0,1),PaddingRight=UDim.new(0,1)})
+		mk("UIPadding",mainSc,{PaddingTop=UDim.new(0,2),PaddingBottom=UDim.new(0,4),PaddingLeft=UDim.new(0,2),PaddingRight=UDim.new(0,2)})
 		mk("UIListLayout",mainSc,{Padding=UDim.new(0,8),SortOrder=Enum.SortOrder.LayoutOrder})
 		addScrollFade(mainSc,Color3.new(0,0,0),12,13)
 
@@ -1369,14 +1365,14 @@ return function(ctx)
 				if ctx.activeTab and tabs[ctx.activeTab] then
 					emptyPage.Visible=false
 					if wasSearching then
-						animatePageIn(tabs[ctx.activeTab].page,12)
+						animatePageIn(tabs[ctx.activeTab].page,10)
 					else
 						tabs[ctx.activeTab].page.Visible=true
 						tabs[ctx.activeTab].page.Position=UDim2.fromOffset(0,0)
 					end
 				else
 					if wasSearching then
-						animatePageIn(emptyPage,12)
+						animatePageIn(emptyPage,10)
 					else
 						emptyPage.Visible=true
 					end
