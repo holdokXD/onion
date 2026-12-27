@@ -145,25 +145,24 @@ return function(ctx)
 			BackgroundTransparency=1,
 			ZIndex=21
 		})
-		mk("UIPadding",topContent,{PaddingLeft=UDim.new(0,10),PaddingRight=UDim.new(0,14)})
+		mk("UIPadding",topContent,{PaddingLeft=UDim.new(0,14),PaddingRight=UDim.new(0,14)})
 		mk("UIListLayout",topContent,{
 			FillDirection=Enum.FillDirection.Horizontal,
 			VerticalAlignment=Enum.VerticalAlignment.Center,
 			Padding=UDim.new(0,8),
 			SortOrder=Enum.SortOrder.LayoutOrder
 		})
-		local topLogo=mk("ImageLabel",topContent,{
+		mk("TextLabel",topContent,{
 			LayoutOrder=1,
 			BackgroundTransparency=1,
-			Size=UDim2.fromOffset(22,22),
-			Image="",
-			ScaleType=Enum.ScaleType.Fit,
+			Size=UDim2.fromOffset(0,20),
+			AutomaticSize=Enum.AutomaticSize.X,
+			Text=K.TITLE,
+			TextColor3=Color3.fromRGB(238,238,242),
+			TextSize=12,
+			Font=Enum.Font.GothamSemibold,
 			ZIndex=22
 		})
-		round(topLogo,6)
-		if ctx.loadCustomImg and type(logoUrl)=="string" and logoUrl~="" then
-			ctx.loadCustomImg(topLogo,logoUrl,"onion_logo_v1")
-		end
 		local function addTopItem(key,order,initText,vis,fixedW)
 			local wrap=mk("Frame",topContent,{
 				LayoutOrder=order,
@@ -257,7 +256,7 @@ return function(ctx)
 	})
 
 	local brandRow=mk("Frame",headerBar,{
-		Position=UDim2.fromOffset(14,0),
+		Position=UDim2.fromOffset(12,0),
 		Size=UDim2.fromOffset(0,48),
 		AutomaticSize=Enum.AutomaticSize.X,
 		BackgroundTransparency=1,
@@ -266,19 +265,19 @@ return function(ctx)
 	mk("UIListLayout",brandRow,{
 		FillDirection=Enum.FillDirection.Horizontal,
 		VerticalAlignment=Enum.VerticalAlignment.Center,
-		Padding=UDim.new(0,8),
+		Padding=UDim.new(0,7),
 		SortOrder=Enum.SortOrder.LayoutOrder
 	})
 
 	local headerLogo=mk("ImageLabel",brandRow,{
 		LayoutOrder=1,
 		BackgroundTransparency=1,
-		Size=UDim2.fromOffset(28,28),
+		Size=UDim2.fromOffset(36,36),
 		Image="",
 		ScaleType=Enum.ScaleType.Fit,
 		ZIndex=9
 	})
-	round(headerLogo,7)
+	round(headerLogo,8)
 	if ctx.loadCustomImg and type(logoUrl)=="string" and logoUrl~="" then
 		ctx.loadCustomImg(headerLogo,logoUrl,"onion_logo_v1")
 	end
@@ -366,8 +365,8 @@ return function(ctx)
 		searchBar=mk("Frame",headerBar,{
 			Name="SearchBar",
 			AnchorPoint=Vector2.new(0,.5),
-			Position=UDim2.new(0,180,.5,0),
-			Size=UDim2.new(1,-288,0,28),
+			Position=UDim2.new(0,188,.5,0),
+			Size=UDim2.new(1,-296,0,28),
 			BackgroundColor3=Color3.fromRGB(14,14,17),
 			BorderSizePixel=0,
 			ZIndex=9
@@ -429,7 +428,7 @@ return function(ctx)
 		})
 
 		local function syncSearchPos()
-			local leftX=14+math.floor(brandRow.AbsoluteSize.X+.5)+12
+			local leftX=12+math.floor(brandRow.AbsoluteSize.X+.5)+10
 			searchBar.Position=UDim2.new(0,leftX,.5,0)
 			searchBar.Size=UDim2.new(1,-(leftX+108),0,28)
 		end
@@ -547,6 +546,24 @@ return function(ctx)
 		ZIndex=4
 	})
 	ctx.pagesHolder=pagesHolder
+
+	mk("Frame",menuGroup,{
+		Position=UDim2.fromOffset(10,51),
+		Size=UDim2.new(1,-142,0,7),
+		BackgroundColor3=Color3.new(0,0,0),
+		BorderSizePixel=0,
+		Active=false,
+		ZIndex=13
+	})
+
+	mk("Frame",menuGroup,{
+		Position=UDim2.new(0,10,1,-16),
+		Size=UDim2.new(1,-142,0,7),
+		BackgroundColor3=Color3.new(0,0,0),
+		BorderSizePixel=0,
+		Active=false,
+		ZIndex=13
+	})
 
 	local emptyPage=mk("Frame",pagesHolder,{
 		Name="EmptyPage",
@@ -906,10 +923,10 @@ return function(ctx)
 			pageTweens[page]:Cancel()
 			pageTweens[page]=nil
 		end
-		local dy=math.max(0,offsetY or 10)
+		local dy=offsetY or 16
 		page.Position=UDim2.fromOffset(0,dy)
 		page.Visible=true
-		pageTweens[page]=tw(page,.2,{Position=UDim2.fromOffset(0,0)},Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+		pageTweens[page]=tw(page,.24,{Position=UDim2.fromOffset(0,0)},Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 	end
 
 	local function clearSearchSilent()
@@ -922,7 +939,7 @@ return function(ctx)
 		searchClear.Visible=false
 		if searchPage then
 			searchPage.Visible=false
-			searchPage.Position=UDim2.fromOffset(0,0)
+			searchPage.Position=UDim2.fromScale(0,0)
 		end
 		if searchEmpty then searchEmpty.Visible=false end
 	end
@@ -960,11 +977,11 @@ return function(ctx)
 		tabHighlight.Visible=false
 		for _,t in pairs(tabs) do
 			t.page.Visible=false
-			t.page.Position=UDim2.fromOffset(0,0)
+			t.page.Position=UDim2.fromScale(0,0)
 			tw(t.txt,.2,{TextColor3=Color3.fromRGB(122,122,130)},Enum.EasingStyle.Quad)
 			if t.icon then tw(t.icon,.2,{ImageColor3=Color3.fromRGB(122,122,130)},Enum.EasingStyle.Quad) end
 		end
-		animatePageIn(emptyPage,10)
+		animatePageIn(emptyPage,14)
 	end
 
 	function ctx.selectTab(name)
@@ -979,6 +996,7 @@ return function(ctx)
 		ctx.closePopup()
 		emptyPage.Visible=false
 		tabSeq+=1
+		local seq=tabSeq
 
 		if wasSearching then
 			searchBox:ReleaseFocus()
@@ -997,9 +1015,9 @@ return function(ctx)
 			local col=on and Color3.fromRGB(236,236,242) or Color3.fromRGB(122,122,130)
 			tw(t.txt,.18,{TextColor3=col},Enum.EasingStyle.Quad)
 			if t.icon then tw(t.icon,.18,{ImageColor3=col},Enum.EasingStyle.Quad) end
-			if k~=key then
+			if k~=key and (wasSearching or not prev or k~=prev.key) then
 				t.page.Visible=false
-				t.page.Position=UDim2.fromOffset(0,0)
+				t.page.Position=UDim2.fromScale(0,0)
 			end
 		end
 
@@ -1007,13 +1025,33 @@ return function(ctx)
 		tabHighlight.Visible=true
 		if not prev then
 			tabHighlight.Position=targetPos
-			nxt.page.Position=UDim2.fromOffset(0,0)
+			nxt.page.Position=UDim2.fromScale(0,0)
 			nxt.page.Visible=true
 			return
 		end
 
-		hlTween=tw(tabHighlight,.24,{Position=targetPos},Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
-		animatePageIn(nxt.page,10)
+		hlTween=tw(tabHighlight,.26,{Position=targetPos},Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+
+		if wasSearching or prev==nxt then
+			nxt.page.Position=UDim2.fromScale(0,0)
+			animatePageIn(nxt.page,18)
+			return
+		end
+
+		local dir=nxt.order>prev.order and 1 or -1
+		prev.page.Visible=true
+		nxt.page.Position=UDim2.fromScale(0,dir*1.06)
+		nxt.page.Visible=true
+
+		pageTweens[prev.page]=tw(prev.page,.28,{Position=UDim2.fromScale(0,-dir*1.06)},Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+		local nt=tw(nxt.page,.28,{Position=UDim2.fromScale(0,0)},Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+		pageTweens[nxt.page]=nt
+		nt.Completed:Connect(function()
+			if seq==tabSeq and prev.page~=nxt.page and prev.page.Parent then
+				prev.page.Visible=false
+				prev.page.Position=UDim2.fromScale(0,0)
+			end
+		end)
 	end
 
 	function ctx.selectTabByIndex(idx)
@@ -1105,7 +1143,7 @@ return function(ctx)
 			ElasticBehavior=Enum.ElasticBehavior.WhenScrollable,
 			ZIndex=5
 		})
-		mk("UIPadding",mainSc,{PaddingTop=UDim.new(0,2),PaddingBottom=UDim.new(0,4),PaddingLeft=UDim.new(0,2),PaddingRight=UDim.new(0,2)})
+		mk("UIPadding",mainSc,{PaddingTop=UDim.new(0,3),PaddingBottom=UDim.new(0,6),PaddingLeft=UDim.new(0,2),PaddingRight=UDim.new(0,2)})
 		mk("UIListLayout",mainSc,{Padding=UDim.new(0,8),SortOrder=Enum.SortOrder.LayoutOrder})
 		addScrollFade(mainSc,Color3.new(0,0,0),12,13)
 
@@ -1390,19 +1428,19 @@ return function(ctx)
 			if raw=="" then
 				cancelPageTweens()
 				searchPage.Visible=false
-				searchPage.Position=UDim2.fromOffset(0,0)
+				searchPage.Position=UDim2.fromScale(0,0)
 				searchEmpty.Visible=false
 				if ctx.activeTab and tabs[ctx.activeTab] then
 					emptyPage.Visible=false
 					if wasSearching then
-						animatePageIn(tabs[ctx.activeTab].page,10)
+						animatePageIn(tabs[ctx.activeTab].page,14)
 					else
 						tabs[ctx.activeTab].page.Visible=true
-						tabs[ctx.activeTab].page.Position=UDim2.fromOffset(0,0)
+						tabs[ctx.activeTab].page.Position=UDim2.fromScale(0,0)
 					end
 				else
 					if wasSearching then
-						animatePageIn(emptyPage,10)
+						animatePageIn(emptyPage,14)
 					else
 						emptyPage.Visible=true
 					end
@@ -1416,7 +1454,7 @@ return function(ctx)
 			cancelPageTweens()
 			for _,t in pairs(tabs) do
 				t.page.Visible=false
-				t.page.Position=UDim2.fromOffset(0,0)
+				t.page.Position=UDim2.fromScale(0,0)
 			end
 
 			local groups,groupOrder={},{}
@@ -1511,9 +1549,9 @@ return function(ctx)
 
 			searchEmpty.Visible=#searchBoxes==0
 			if not wasSearching then
-				animatePageIn(searchPage,10)
+				animatePageIn(searchPage,14)
 			else
-				searchPage.Position=UDim2.fromOffset(0,0)
+				searchPage.Position=UDim2.fromScale(0,0)
 				searchPage.Visible=true
 			end
 		end
