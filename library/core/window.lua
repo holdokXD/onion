@@ -3,6 +3,7 @@ return function(ctx)
 	local K,C,S,player=ctx.K,ctx.C,ctx.S,ctx.player
 	local tr,bindText,rawKey,lowerU=ctx.tr,ctx.bindText,ctx.rawKey,ctx.lowerU
 	local Stats=game:GetService("Stats")
+	local logoUrl=ctx.opts.Logo or K.LOGO or "https://github.com/holdokXD/onion/blob/main/library/image/logo.png"
 
 	ctx.langPicked=false
 	local langSyncers={}
@@ -144,24 +145,25 @@ return function(ctx)
 			BackgroundTransparency=1,
 			ZIndex=21
 		})
-		mk("UIPadding",topContent,{PaddingLeft=UDim.new(0,14),PaddingRight=UDim.new(0,14)})
+		mk("UIPadding",topContent,{PaddingLeft=UDim.new(0,10),PaddingRight=UDim.new(0,14)})
 		mk("UIListLayout",topContent,{
 			FillDirection=Enum.FillDirection.Horizontal,
 			VerticalAlignment=Enum.VerticalAlignment.Center,
 			Padding=UDim.new(0,8),
 			SortOrder=Enum.SortOrder.LayoutOrder
 		})
-		mk("TextLabel",topContent,{
+		local topLogo=mk("ImageLabel",topContent,{
 			LayoutOrder=1,
 			BackgroundTransparency=1,
-			Size=UDim2.fromOffset(0,20),
-			AutomaticSize=Enum.AutomaticSize.X,
-			Text=K.TITLE,
-			TextColor3=Color3.fromRGB(238,238,242),
-			TextSize=12,
-			Font=Enum.Font.GothamSemibold,
+			Size=UDim2.fromOffset(22,22),
+			Image="",
+			ScaleType=Enum.ScaleType.Fit,
 			ZIndex=22
 		})
+		round(topLogo,6)
+		if ctx.loadCustomImg and type(logoUrl)=="string" and logoUrl~="" then
+			ctx.loadCustomImg(topLogo,logoUrl,"onion_logo_v1")
+		end
 		local function addTopItem(key,order,initText,vis,fixedW)
 			local wrap=mk("Frame",topContent,{
 				LayoutOrder=order,
@@ -254,8 +256,35 @@ return function(ctx)
 		ZIndex=8
 	})
 
-	local brandWrap=mk("Frame",headerBar,{
-		Position=UDim2.fromOffset(16,0),
+	local brandRow=mk("Frame",headerBar,{
+		Position=UDim2.fromOffset(14,0),
+		Size=UDim2.fromOffset(0,48),
+		AutomaticSize=Enum.AutomaticSize.X,
+		BackgroundTransparency=1,
+		ZIndex=8
+	})
+	mk("UIListLayout",brandRow,{
+		FillDirection=Enum.FillDirection.Horizontal,
+		VerticalAlignment=Enum.VerticalAlignment.Center,
+		Padding=UDim.new(0,8),
+		SortOrder=Enum.SortOrder.LayoutOrder
+	})
+
+	local headerLogo=mk("ImageLabel",brandRow,{
+		LayoutOrder=1,
+		BackgroundTransparency=1,
+		Size=UDim2.fromOffset(28,28),
+		Image="",
+		ScaleType=Enum.ScaleType.Fit,
+		ZIndex=9
+	})
+	round(headerLogo,7)
+	if ctx.loadCustomImg and type(logoUrl)=="string" and logoUrl~="" then
+		ctx.loadCustomImg(headerLogo,logoUrl,"onion_logo_v1")
+	end
+
+	local brandWrap=mk("Frame",brandRow,{
+		LayoutOrder=2,
 		Size=UDim2.fromOffset(0,48),
 		AutomaticSize=Enum.AutomaticSize.X,
 		BackgroundTransparency=1,
@@ -337,8 +366,8 @@ return function(ctx)
 		searchBar=mk("Frame",headerBar,{
 			Name="SearchBar",
 			AnchorPoint=Vector2.new(0,.5),
-			Position=UDim2.new(0,150,.5,0),
-			Size=UDim2.new(1,-258,0,28),
+			Position=UDim2.new(0,180,.5,0),
+			Size=UDim2.new(1,-288,0,28),
 			BackgroundColor3=Color3.fromRGB(14,14,17),
 			BorderSizePixel=0,
 			ZIndex=9
@@ -400,10 +429,11 @@ return function(ctx)
 		})
 
 		local function syncSearchPos()
-			local leftX=16+math.floor(brandWrap.AbsoluteSize.X+.5)+12
+			local leftX=14+math.floor(brandRow.AbsoluteSize.X+.5)+12
 			searchBar.Position=UDim2.new(0,leftX,.5,0)
 			searchBar.Size=UDim2.new(1,-(leftX+108),0,28)
 		end
+		brandRow:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncSearchPos)
 		brandWrap:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncSearchPos)
 		titleRow:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncSearchPos)
 		subLbl:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncSearchPos)
