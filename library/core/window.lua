@@ -423,7 +423,7 @@ return function(ctx)
 	local tabs,tabOrder,tabSeq={},{},0
 	local pageTweens,slidingPages,hlTween={},{},nil
 	local settingsTab,searchPage,searchEmpty,restoreSearch=nil,nil,nil,nil
-	local suppressSearch=false
+	local suppressSearch,lastQuery=false,""
 	ctx.tabs,ctx.tabOrder,ctx.activeTab=tabs,tabOrder,nil
 
 	local function stopTween(p)
@@ -439,6 +439,7 @@ return function(ctx)
 		end
 	end
 	local function clearSearchSilent()
+		lastQuery=""
 		if searchBox.Text~="" then
 			suppressSearch=true
 			searchBox.Text=""
@@ -612,21 +613,26 @@ return function(ctx)
 		lay(mainSc,FV,8)
 		addScrollFade(mainSc,c3(0,0,0),12,13)
 
-		local colsRow=mk("Frame",mainSc,{LayoutOrder=0,Size=u2(1,0,0,0),BackgroundTransparency=1,Visible=false,ZIndex=5})
+		local colsRow=mk("Frame",mainSc,{LayoutOrder=0,Size=u2(1,0,0,0),AutomaticSize=AY,BackgroundTransparency=1,Visible=false,ZIndex=5})
 		local function makeCol(pos)
-			local f=mk("Frame",colsRow,{Size=u2(.5,-4,0,0),Position=pos,BackgroundTransparency=1,ZIndex=5})
+			local f=mk("Frame",colsRow,{Size=u2(.5,-4,0,0),AutomaticSize=AY,Position=pos,BackgroundTransparency=1,ZIndex=5})
 			return f,lay(f,FV,8)
 		end
-		local left,leftList=makeCol(u2o(0,0))
-		local right,rightList=makeCol(u2(.5,4,0,0))
+		local left=makeCol(u2o(0,0))
+		local right=makeCol(u2(.5,4,0,0))
 
 		local function syncCols()
-			local lh,rh=leftList.AbsoluteContentSize.Y,rightList.AbsoluteContentSize.Y
-			local mh=math.max(lh,rh)
-			left.Size,right.Size,colsRow.Size,colsRow.Visible=u2(.5,-4,0,lh),u2(.5,-4,0,rh),u2(1,0,0,mh),mh>0
+			for _,col in ipairs({left,right}) do
+				for _,c in ipairs(col:GetChildren()) do
+					if c:IsA("GuiObject") and c.Visible then colsRow.Visible=true return end
+				end
+			end
+			colsRow.Visible=false
 		end
-		leftList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(syncCols)
-		rightList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(syncCols)
+		for _,col in ipairs({left,right}) do
+			col.ChildAdded:Connect(syncCols)
+			col.ChildRemoved:Connect(syncCols)
+		end
 
 		local emptyLbl=not noReg and lbl(page,":(",u2s(1,1),u2(),C.SUB,42,FB,Enum.TextXAlignment.Center,6) or nil
 		if emptyLbl then
@@ -649,12 +655,18 @@ return function(ctx)
 		end
 
 		local rowOrd=0
+		local function resetOrd()
+			rowOrd=0
+			colsRow.LayoutOrder=0
+			colsRow.Visible=false
+		end
+
 		local function addSection(col,title,rawTitle)
 			local open,hdrH,secName,ord=true,28,title or "Section",0
 			if col==mainSc then rowOrd+=1 ord=rowOrd
 			elseif colsRow.LayoutOrder==0 then rowOrd+=1 colsRow.LayoutOrder=rowOrd end
 
-			local box=mk("Frame",col,{LayoutOrder=ord,Size=u2(1,0,0,hdrH+16),BackgroundColor3=rgb(11,11,13),BorderSizePixel=0,ClipsDescendants=true,ZIndex=5})
+			local box=mk("Frame",col,{LayoutOrder=ord,Size=u2(1,0,0,hdrH),AutomaticSize=AY,BackgroundColor3=rgb(11,11,13),BorderSizePixel=0,ClipsDescendants=true,ZIndex=5})
 			round(box,16)
 			strokeOf(box,rgb(30,30,35))
 
@@ -665,40 +677,44 @@ return function(ctx)
 			arrow.Rotation=90
 
 			local line=mk("Frame",box,{Size=u2(1,-20,0,1),Position=u2o(10,hdrH-1),BackgroundColor3=rgb(26,26,30),BorderSizePixel=0,ZIndex=6})
-			local body=mk("Frame",box,{Size=u2(1,0,0,16),Position=u2o(0,hdrH),BackgroundTransparency=1,ZIndex=6})
+			local body=mk("Frame",box,{Size=u2(1,0,0,0),AutomaticSize=AY,Position=u2o(0,hdrH),BackgroundTransparency=1,ZIndex=6})
 			pad(body,8,8,8,8)
 			local list=lay(body,FV,K.EL_PAD)
 
-			local boxTw=nil
-			local function refresh(anim)
-				local ch=list.AbsoluteContentSize.Y+16
-				body.Size=u2(1,0,0,ch)
-				local ts=u2(1,0,0,open and (hdrH+ch) or hdrH)
+			local boxTw,animSeq=nil,0
+			hdr.Activated:Connect(function()
+				open=not open
+				animSeq+=1
+				local seq=animSeq
 				if boxTw then boxTw:Cancel() boxTw=nil end
-				if anim then
-					boxTw=tw(box,.24,{Size=ts})
-					tw(arrow,.2,{Rotation=open and 90 or 0},EQ)
-					tw(line,.18,{BackgroundTransparency=open and 0 or 1},EQ)
-				else
-					box.Size,arrow.Rotation,line.BackgroundTransparency=ts,open and 90 or 0,open and 0 or 1
+				local curH=math.max(hdrH,math.floor(box.AbsoluteSize.Y+.5))
+				box.AutomaticSize=AN
+				box.Size=u2(1,0,0,curH)
+				local targetH=open and (hdrH+list.AbsoluteContentSize.Y+16) or hdrH
+				boxTw=tw(box,.24,{Size=u2(1,0,0,targetH)})
+				tw(arrow,.2,{Rotation=open and 90 or 0},EQ)
+				tw(line,.18,{BackgroundTransparency=open and 0 or 1},EQ)
+				if open then
+					boxTw.Completed:Connect(function()
+						if seq==animSeq and open and box.Parent then
+							box.AutomaticSize=AY
+							box.Size=u2(1,0,0,hdrH)
+						end
+					end)
 				end
-			end
-
-			hdr.Activated:Connect(function() open=not open refresh(true) end)
-			list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() if open then refresh(false) end end)
-			task.defer(refresh,false)
+			end)
 
 			if not noReg then ctx.secMeta[body]={tab=tabLabel,sec=secName,full=(col==mainSc)} end
 			return body
 		end
 
-		return left,right,addSection,mainSc
+		return left,right,addSection,mainSc,resetOrd
 	end
 
 	local applySearch
 	do
 		searchPage=mk("Frame",pagesHolder,{Name="SearchPage",Size=u2s(1,1),BackgroundTransparency=1,Visible=false,ZIndex=7})
-		local searchLeft,searchRight,searchSec,searchSc=ctx.createColumns(searchPage,true)
+		local searchLeft,searchRight,searchSec,searchSc,resetSearchOrd=ctx.createColumns(searchPage,true)
 		searchEmpty=lbl(searchPage,":(",u2s(1,1),u2(),C.SUB,42,FB,Enum.TextXAlignment.Center,8)
 		searchEmpty.Visible=false
 		local searchBoxes={}
@@ -714,6 +730,7 @@ return function(ctx)
 			table.clear(ctx.movedItems)
 			for _,b in ipairs(searchBoxes) do if b and b.Parent then b:Destroy() end end
 			table.clear(searchBoxes)
+			resetSearchOrd()
 			searchSc.CanvasPosition=v2(0,0)
 		end
 
@@ -778,10 +795,12 @@ return function(ctx)
 			return false
 		end
 
-		applySearch=function()
+		applySearch=function(force)
 			if suppressSearch then return end
-			restoreSearch()
 			local raw=searchBox.Text:gsub("^%s+",""):gsub("%s+$","")
+			if not force and raw==lastQuery then return end
+			lastQuery=raw
+			restoreSearch()
 			searchClear.Visible=raw~=""
 			if raw=="" then
 				hideOtherPages()
@@ -872,7 +891,7 @@ return function(ctx)
 			searchPage.Position,searchPage.Visible=u2s(0,0),true
 		end
 
-		searchBox:GetPropertyChangedSignal("Text"):Connect(applySearch)
+		searchBox:GetPropertyChangedSignal("Text"):Connect(function() applySearch(false) end)
 		hovCol(searchClear,C.SUB,C.TXT)
 		searchClear.Activated:Connect(function() searchBox.Text="" searchBox:ReleaseFocus() end)
 	end
@@ -880,7 +899,7 @@ return function(ctx)
 	function ctx.refreshLang()
 		for _,fn in ipairs(ctx.i18n) do fn() end
 		ctx.refreshAllBinds()
-		if searchBox.Text:gsub("^%s+",""):gsub("%s+$","")~="" then applySearch() end
+		if searchBox.Text:gsub("^%s+",""):gsub("%s+$","")~="" then applySearch(true) end
 	end
 
 	do
