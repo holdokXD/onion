@@ -13,6 +13,8 @@ return function(ctx)
 		end
 		if ctx.holdWelcome then ctx.holdWelcome() end
 
+		local logoUrl=wOpts.Logo or ctx.opts.Logo or K.LOGO or "https://github.com/holdokXD/onion/blob/main/library/image/logo.png"
+
 		local welcomeGui=mk("ScreenGui",ctx.onion,{
 			Name="OnionWelcome",
 			IgnoreGuiInset=true,
@@ -69,7 +71,7 @@ return function(ctx)
 		})
 
 		local titleRow=mk("Frame",hdr,{
-			Position=UDim2.fromOffset(16,0),
+			Position=UDim2.fromOffset(14,0),
 			Size=UDim2.new(1,-130,1,0),
 			BackgroundTransparency=1,
 			ZIndex=7
@@ -81,8 +83,21 @@ return function(ctx)
 			SortOrder=Enum.SortOrder.LayoutOrder
 		})
 
-		mk("TextLabel",titleRow,{
+		local hdrLogo=mk("ImageLabel",titleRow,{
 			LayoutOrder=1,
+			BackgroundTransparency=1,
+			Size=UDim2.fromOffset(22,22),
+			Image="",
+			ScaleType=Enum.ScaleType.Fit,
+			ZIndex=8
+		})
+		round(hdrLogo,6)
+		if ctx.loadCustomImg and type(logoUrl)=="string" and logoUrl~="" then
+			ctx.loadCustomImg(hdrLogo,logoUrl,"onion_logo_v1")
+		end
+
+		mk("TextLabel",titleRow,{
+			LayoutOrder=2,
 			BackgroundTransparency=1,
 			Size=UDim2.fromOffset(0,20),
 			AutomaticSize=Enum.AutomaticSize.X,
@@ -94,7 +109,7 @@ return function(ctx)
 		})
 
 		local verPill=mk("Frame",titleRow,{
-			LayoutOrder=2,
+			LayoutOrder=3,
 			Size=UDim2.fromOffset(0,17),
 			AutomaticSize=Enum.AutomaticSize.X,
 			BackgroundColor3=C.BG,
@@ -465,7 +480,7 @@ return function(ctx)
 				handle="t.me/onion347",
 				title="Onion Telegram",
 				desc={"News about the script and updates","Новости о скрипте и обновлениях"},
-				image="https://github.com/holdokXD/roblox/blob/main/library/image/media/telegram.png",
+				image="https://github.com/holdokXD/onion/blob/main/library/image/telegram.png",
 				icon=K.SEND,
 				tint=rgb(58,168,236),
 				bg=rgb(16,32,44)
@@ -476,7 +491,7 @@ return function(ctx)
 				handle="@holdokxd",
 				title="holdokXD YouTube",
 				desc={"YouTube channel with script showcases","YouTube канал с обзорами скриптов"},
-				image="https://github.com/holdokXD/roblox/blob/main/library/image/media/youtube.png",
+				image="https://github.com/holdokXD/onion/blob/main/library/image/youtube.png",
 				icon=K.YT,
 				tint=rgb(232,82,82),
 				bg=rgb(44,18,22)
@@ -539,7 +554,7 @@ return function(ctx)
 			})
 
 			if s.image then
-				ctx.loadCustomImg(iconImg,s.image,"wsocial_"..(s.key or idx),function()
+				ctx.loadCustomImg(iconImg,s.image,"wsocial_v2_"..(s.key or idx),function()
 					iconImg.Size=UDim2.fromScale(1,1)
 					iconImg.ScaleType=Enum.ScaleType.Crop
 					iconImg.ImageColor3=Color3.new(1,1,1)
