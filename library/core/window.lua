@@ -604,6 +604,20 @@ return function(ctx)
 		return page
 	end
 
+	local function measureList(container,list)
+		local sum,cnt=0,0
+		for _,c in ipairs(container:GetChildren()) do
+			if c:IsA("GuiObject") and c.Visible then
+				local ch=c.Size.Y.Offset
+				if ch<=0 then ch=c.AbsoluteSize.Y end
+				sum+=ch
+				cnt+=1
+			end
+		end
+		if cnt>1 then sum+=(cnt-1)*list.Padding.Offset end
+		return math.max(list.AbsoluteContentSize.Y,sum)
+	end
+
 	function ctx.createColumns(page,noReg)
 		local tabObj=tabs[page.Name]
 		local tabLabel=tabObj and tabObj.label or page.Name
@@ -613,26 +627,21 @@ return function(ctx)
 		lay(mainSc,FV,8)
 		addScrollFade(mainSc,c3(0,0,0),12,13)
 
-		local colsRow=mk("Frame",mainSc,{LayoutOrder=0,Size=u2(1,0,0,0),AutomaticSize=AY,BackgroundTransparency=1,Visible=false,ZIndex=5})
+		local colsRow=mk("Frame",mainSc,{LayoutOrder=0,Size=u2(1,0,0,0),BackgroundTransparency=1,Visible=false,ZIndex=5})
 		local function makeCol(pos)
-			local f=mk("Frame",colsRow,{Size=u2(.5,-4,0,0),AutomaticSize=AY,Position=pos,BackgroundTransparency=1,ZIndex=5})
+			local f=mk("Frame",colsRow,{Size=u2(.5,-4,0,0),Position=pos,BackgroundTransparency=1,ZIndex=5})
 			return f,lay(f,FV,8)
 		end
-		local left=makeCol(u2o(0,0))
-		local right=makeCol(u2(.5,4,0,0))
+		local left,leftList=makeCol(u2o(0,0))
+		local right,rightList=makeCol(u2(.5,4,0,0))
 
 		local function syncCols()
-			for _,col in ipairs({left,right}) do
-				for _,c in ipairs(col:GetChildren()) do
-					if c:IsA("GuiObject") and c.Visible then colsRow.Visible=true return end
-				end
-			end
-			colsRow.Visible=false
+			local lh,rh=measureList(left,leftList),measureList(right,rightList)
+			local mh=math.max(lh,rh)
+			left.Size,right.Size,colsRow.Size,colsRow.Visible=u2(.5,-4,0,lh),u2(.5,-4,0,rh),u2(1,0,0,mh),mh>0
 		end
-		for _,col in ipairs({left,right}) do
-			col.ChildAdded:Connect(syncCols)
-			col.ChildRemoved:Connect(syncCols)
-		end
+		leftList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(syncCols)
+		rightList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(syncCols)
 
 		local emptyLbl=not noReg and lbl(page,":(",u2s(1,1),u2(),C.SUB,42,FB,Enum.TextXAlignment.Center,6) or nil
 		if emptyLbl then
@@ -658,7 +667,7 @@ return function(ctx)
 		local function resetOrd()
 			rowOrd=0
 			colsRow.LayoutOrder=0
-			colsRow.Visible=false
+			left.Size,right.Size,colsRow.Size,colsRow.Visible=u2(.5,-4,0,0),u2(.5,-4,0,0),u2(1,0,0,0),false
 		end
 
 		local function addSection(col,title,rawTitle)
@@ -666,7 +675,7 @@ return function(ctx)
 			if col==mainSc then rowOrd+=1 ord=rowOrd
 			elseif colsRow.LayoutOrder==0 then rowOrd+=1 colsRow.LayoutOrder=rowOrd end
 
-			local box=mk("Frame",col,{LayoutOrder=ord,Size=u2(1,0,0,hdrH),AutomaticSize=AY,BackgroundColor3=rgb(11,11,13),BorderSizePixel=0,ClipsDescendants=true,ZIndex=5})
+			local box=mk("Frame",col,{LayoutOrder=ord,Size=u2(1,0,0,hdrH+16),BackgroundColor3=rgb(11,11,13),BorderSizePixel=0,ClipsDescendants=true,ZIndex=5})
 			round(box,16)
 			strokeOf(box,rgb(30,30,35))
 
@@ -677,44 +686,40 @@ return function(ctx)
 			arrow.Rotation=90
 
 			local line=mk("Frame",box,{Size=u2(1,-20,0,1),Position=u2o(10,hdrH-1),BackgroundColor3=rgb(26,26,30),BorderSizePixel=0,ZIndex=6})
-			local body=mk("Frame",box,{Size=u2(1,0,0,0),AutomaticSize=AY,Position=u2o(0,hdrH),BackgroundTransparency=1,ZIndex=6})
+			local body=mk("Frame",box,{Size=u2(1,0,0,16),Position=u2o(0,hdrH),BackgroundTransparency=1,ZIndex=6})
 			pad(body,8,8,8,8)
 			local list=lay(body,FV,K.EL_PAD)
 
-			local boxTw,animSeq=nil,0
-			hdr.Activated:Connect(function()
-				open=not open
-				animSeq+=1
-				local seq=animSeq
+			local boxTw=nil
+			local function refresh(anim)
+				local ch=measureList(body,list)+16
+				body.Size=u2(1,0,0,ch)
+				local ts=u2(1,0,0,open and (hdrH+ch) or hdrH)
 				if boxTw then boxTw:Cancel() boxTw=nil end
-				local curH=math.max(hdrH,math.floor(box.AbsoluteSize.Y+.5))
-				box.AutomaticSize=AN
-				box.Size=u2(1,0,0,curH)
-				local targetH=open and (hdrH+list.AbsoluteContentSize.Y+16) or hdrH
-				boxTw=tw(box,.24,{Size=u2(1,0,0,targetH)})
-				tw(arrow,.2,{Rotation=open and 90 or 0},EQ)
-				tw(line,.18,{BackgroundTransparency=open and 0 or 1},EQ)
-				if open then
-					boxTw.Completed:Connect(function()
-						if seq==animSeq and open and box.Parent then
-							box.AutomaticSize=AY
-							box.Size=u2(1,0,0,hdrH)
-						end
-					end)
+				if anim then
+					boxTw=tw(box,.24,{Size=ts})
+					tw(arrow,.2,{Rotation=open and 90 or 0},EQ)
+					tw(line,.18,{BackgroundTransparency=open and 0 or 1},EQ)
+				else
+					box.Size,arrow.Rotation,line.BackgroundTransparency=ts,open and 90 or 0,open and 0 or 1
 				end
-			end)
+			end
+
+			hdr.Activated:Connect(function() open=not open refresh(true) end)
+			list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() if open then refresh(false) end end)
+			task.defer(refresh,false)
 
 			if not noReg then ctx.secMeta[body]={tab=tabLabel,sec=secName,full=(col==mainSc)} end
-			return body
+			return body,refresh
 		end
 
-		return left,right,addSection,mainSc,resetOrd
+		return left,right,addSection,mainSc,resetOrd,syncCols
 	end
 
 	local applySearch
 	do
 		searchPage=mk("Frame",pagesHolder,{Name="SearchPage",Size=u2s(1,1),BackgroundTransparency=1,Visible=false,ZIndex=7})
-		local searchLeft,searchRight,searchSec,searchSc,resetSearchOrd=ctx.createColumns(searchPage,true)
+		local searchLeft,searchRight,searchSec,searchSc,resetSearchOrd,syncSearchCols=ctx.createColumns(searchPage,true)
 		searchEmpty=lbl(searchPage,":(",u2s(1,1),u2(),C.SUB,42,FB,Enum.TextXAlignment.Center,8)
 		searchEmpty.Visible=false
 		local searchBoxes={}
@@ -780,7 +785,7 @@ return function(ctx)
 			if not obj:IsA("Frame") or obj.BackgroundTransparency<.99 or obj:FindFirstChildOfClass("UIStroke") then return false end
 			local hasLay=obj:FindFirstChildOfClass("UIListLayout")~=nil or obj:FindFirstChildOfClass("UIGridLayout")~=nil
 			for _,c in ipairs(obj:GetChildren()) do
-				if c:IsA("TextLabel") or c:IsA("TextButton") or c:IsA("TextBox") or c:IsA("ImageLabel") or c:IsA("ImageButton") then return false end
+				if c:IsA("TextLabel") or c:IsA("TextBox") or c:IsA("ImageLabel") then return false end
 				if not hasLay and c:IsA("Frame") and (c:FindFirstChildOfClass("UIListLayout") or c:FindFirstChildOfClass("UIGridLayout")) then hasLay=true end
 			end
 			return hasLay
@@ -818,7 +823,7 @@ return function(ctx)
 			hideOtherPages(searchPage)
 			for _,t in pairs(tabs) do t.page.Visible,t.page.Position=false,u2s(0,0) end
 
-			local groups,groupOrder,regObjs,pickedObjs={},{},{},{}
+			local groups,groupOrder,regObjs,regAnc,pickedObjs={},{},{},{},{}
 			local function addMatch(obj,tabVal,secVal)
 				if not (obj and obj.Parent) or pickedObjs[obj] then return end
 				pickedObjs[obj]=true
@@ -832,6 +837,11 @@ return function(ctx)
 			for _,it in ipairs(ctx.searchReg) do
 				if it.obj and it.obj.Parent then
 					regObjs[it.obj]=true
+					local cur=it.obj.Parent
+					while cur and cur~=pagesHolder do
+						regAnc[cur]=true
+						cur=cur.Parent
+					end
 					if matchLang(it.name,q) or matchLang(it.sec,q) or matchLang(it.tab,q) or hasText(it.obj,q) then
 						addMatch(it.obj,it.tab,it.sec)
 					end
@@ -841,7 +851,7 @@ return function(ctx)
 			local function scan(cont,meta,secMatch)
 				for _,child in ipairs(cont:GetChildren()) do
 					if child:IsA("GuiObject") and child.Visible and not regObjs[child] and not pickedObjs[child] then
-						if isPureContainer(child) then scan(child,meta,secMatch)
+						if regAnc[child] or isPureContainer(child) then scan(child,meta,secMatch)
 						elseif isSearchable(child) and (secMatch or hasText(child,q)) then addMatch(child,meta.tab,meta.sec) end
 					end
 				end
@@ -871,7 +881,7 @@ return function(ctx)
 				if #list>0 then
 					local col
 					if g.full then col=searchSc else colIdx+=1 col=(colIdx%2==1) and searchLeft or searchRight end
-					local body=searchSec(col,key,true)
+					local body,refreshSec=searchSec(col,key,true)
 					if body and body.Parent then table.insert(searchBoxes,body.Parent) end
 					for idx,obj in ipairs(list) do
 						local op=obj.Parent
@@ -883,9 +893,11 @@ return function(ctx)
 							obj.LayoutOrder,obj.Parent=idx,body
 						end
 					end
+					if refreshSec then refreshSec(false) end
 				end
 			end
 
+			syncSearchCols()
 			searchEmpty.Visible=#searchBoxes==0
 			stopTween(searchPage)
 			searchPage.Position,searchPage.Visible=u2s(0,0),true
