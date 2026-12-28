@@ -608,9 +608,7 @@ return function(ctx)
 		local sum,cnt=0,0
 		for _,c in ipairs(container:GetChildren()) do
 			if c:IsA("GuiObject") and c.Visible then
-				local ch=c.Size.Y.Offset
-				if ch<=0 then ch=c.AbsoluteSize.Y end
-				sum+=ch
+				sum+=math.max(c.Size.Y.Offset,c.AbsoluteSize.Y)
 				cnt+=1
 			end
 		end
@@ -663,10 +661,11 @@ return function(ctx)
 			updateEmpty()
 		end
 
-		local rowOrd=0
+		local rowOrd,secRefresh=0,{}
 		local function resetOrd()
 			rowOrd=0
 			colsRow.LayoutOrder=0
+			table.clear(secRefresh)
 			left.Size,right.Size,colsRow.Size,colsRow.Visible=u2(.5,-4,0,0),u2(.5,-4,0,0),u2(1,0,0,0),false
 		end
 
@@ -709,17 +708,18 @@ return function(ctx)
 			list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() if open then refresh(false) end end)
 			task.defer(refresh,false)
 
+			secRefresh[body]=refresh
 			if not noReg then ctx.secMeta[body]={tab=tabLabel,sec=secName,full=(col==mainSc)} end
-			return body,refresh
+			return body
 		end
 
-		return left,right,addSection,mainSc,resetOrd,syncCols
+		return left,right,addSection,mainSc,resetOrd,syncCols,secRefresh
 	end
 
 	local applySearch
 	do
 		searchPage=mk("Frame",pagesHolder,{Name="SearchPage",Size=u2s(1,1),BackgroundTransparency=1,Visible=false,ZIndex=7})
-		local searchLeft,searchRight,searchSec,searchSc,resetSearchOrd,syncSearchCols=ctx.createColumns(searchPage,true)
+		local searchLeft,searchRight,searchSec,searchSc,resetSearchOrd,syncSearchCols,searchRefresh=ctx.createColumns(searchPage,true)
 		searchEmpty=lbl(searchPage,":(",u2s(1,1),u2(),C.SUB,42,FB,Enum.TextXAlignment.Center,8)
 		searchEmpty.Visible=false
 		local searchBoxes={}
@@ -881,7 +881,7 @@ return function(ctx)
 				if #list>0 then
 					local col
 					if g.full then col=searchSc else colIdx+=1 col=(colIdx%2==1) and searchLeft or searchRight end
-					local body,refreshSec=searchSec(col,key,true)
+					local body=searchSec(col,key,true)
 					if body and body.Parent then table.insert(searchBoxes,body.Parent) end
 					for idx,obj in ipairs(list) do
 						local op=obj.Parent
@@ -893,7 +893,7 @@ return function(ctx)
 							obj.LayoutOrder,obj.Parent=idx,body
 						end
 					end
-					if refreshSec then refreshSec(false) end
+					if searchRefresh[body] then searchRefresh[body](false) end
 				end
 			end
 
