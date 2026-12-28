@@ -308,34 +308,100 @@ return function(ctx)
 		end)
 	end
 
-	local lucideMod,lucideReady,lucideQueue=nil,false,{}
-	local function setLucideAsset(imgObj,name)
-		if not (lucideMod and type(lucideMod.GetAsset)=="function" and imgObj.Parent) then return false end
-		local ok,asset=pcall(lucideMod.GetAsset,name,48)
-		if ok and type(asset)=="table" and asset.Url then
-			imgObj.Image=asset.Url
-			imgObj.ImageRectSize=asset.ImageRectSize or Vector2.zero
-			imgObj.ImageRectOffset=asset.ImageRectOffset or Vector2.zero
+	local iconCache=(getgenv and getgenv()._onion_icon_cache) or {}
+	if getgenv then getgenv()._onion_icon_cache=iconCache end
+
+	local lucideMod,fluentIcons=iconCache.lucide,iconCache.fluent
+	local iconsReady=(lucideMod~=nil or fluentIcons~=nil)
+	local iconQueue,fluentLoading={},false
+
+	local function applyAsset(imgObj,val)
+		if not (imgObj and imgObj.Parent) then return false end
+		if type(val)=="string" and val~="" then
+			imgObj.ImageRectSize=Vector2.zero
+			imgObj.ImageRectOffset=Vector2.zero
+			imgObj.Image=val
 			return true
+		elseif type(val)=="number" then
+			imgObj.ImageRectSize=Vector2.zero
+			imgObj.ImageRectOffset=Vector2.zero
+			imgObj.Image="rbxassetid://"..tostring(val)
+			return true
+		elseif type(val)=="table" then
+			local url=val.Url or val.url or val.Id or val.id
+			if type(url)=="number" then url="rbxassetid://"..tostring(url) end
+			if type(url)=="string" and url~="" then
+				imgObj.Image=url
+				imgObj.ImageRectSize=val.ImageRectSize or Vector2.zero
+				imgObj.ImageRectOffset=val.ImageRectOffset or Vector2.zero
+				return true
+			end
 		end
 		return false
 	end
 
-	task.spawn(function()
-		local src=ctx.httpFetch("https://raw.githubusercontent.com/mstudio45/lucide-roblox-direct/refs/heads/main/source.lua")
-		if src then
-			local fn=loadstring(src,"lucide")
-			if fn then
-				local ok,res=pcall(fn)
-				if ok and type(res)=="table" then lucideMod=res end
+	local function resolveRemoteIcon(imgObj,name)
+		if lucideMod and type(lucideMod.GetAsset)=="function" then
+			local ok,asset=pcall(lucideMod.GetAsset,name,48)
+			if not (ok and asset) then ok,asset=pcall(lucideMod.GetAsset,name) end
+			if ok and applyAsset(imgObj,asset) then return true end
+		end
+		if fluentIcons then
+			local v=fluentIcons["lucide-"..name] or fluentIcons[name]
+			if v and applyAsset(imgObj,v) then return true end
+		end
+		return false
+	end
+
+	local function loadLuaTable(url,tag)
+		local src=ctx.httpFetch(url)
+		if not src then return nil end
+		local fn=loadstring(src,tag)
+		if not fn then return nil end
+		local ok,res=pcall(fn)
+		return ok and type(res)=="table" and res or nil
+	end
+
+	local function ensureFluentIcons()
+		if fluentIcons or fluentLoading then return end
+		fluentLoading=true
+		local f=loadLuaTable("https://raw.githubusercontent.com/dawid-scripts/Fluent/master/src/Icons.lua","fluent_icons")
+		local assets=f and (type(f.Assets)=="table" and f.Assets or f)
+		if assets then
+			fluentIcons=assets
+			iconCache.fluent=assets
+		end
+		fluentLoading=false
+	end
+
+	if not iconsReady then
+		task.spawn(function()
+			if not lucideMod then
+				local m=loadLuaTable("https://raw.githubusercontent.com/mstudio45/lucide-roblox-direct/main/source.lua","lucide")
+				if m and type(m.GetAsset)=="function" then
+					lucideMod=m
+					iconCache.lucide=m
+				end
 			end
-		end
-		lucideReady=true
-		for _,q in ipairs(lucideQueue) do
-			if q.img.Parent then setLucideAsset(q.img,q.name) end
-		end
-		table.clear(lucideQueue)
-	end)
+
+			local missed={}
+			for _,q in ipairs(iconQueue) do
+				if q.img.Parent and not resolveRemoteIcon(q.img,q.name) then
+					table.insert(missed,q)
+				end
+			end
+
+			if not lucideMod or #missed>0 then
+				ensureFluentIcons()
+				for _,q in ipairs(missed) do
+					if q.img.Parent then resolveRemoteIcon(q.img,q.name) end
+				end
+			end
+
+			iconsReady=true
+			table.clear(iconQueue)
+		end)
+	end
 
 	function ctx.applyIcon(imgObj,spec,fileKey)
 		if type(spec)~="string" or spec=="" then return end
@@ -345,16 +411,19 @@ return function(ctx)
 			ctx.loadCustomImg(imgObj,spec,fileKey)
 			return
 		end
-		local name=spec:lower():gsub("^lucide:",""):gsub("[%s_]+","-")
+		local name=spec:lower():gsub("^lucide[:%-]",""):gsub("[%s_]+","-")
 		name=ICON_ALIAS[name] or name
-		if lucideMod and setLucideAsset(imgObj,name) then return end
+		if resolveRemoteIcon(imgObj,name) then return end
 		if ctx.ICONS[name] then
-			imgObj.ImageRectSize=Vector2.zero
-			imgObj.ImageRectOffset=Vector2.zero
-			imgObj.Image=ctx.ICONS[name]
+			applyAsset(imgObj,ctx.ICONS[name])
 		end
-		if not lucideReady then
-			table.insert(lucideQueue,{img=imgObj,name=name})
+		if not iconsReady then
+			table.insert(iconQueue,{img=imgObj,name=name})
+		elseif not fluentIcons then
+			task.spawn(function()
+				ensureFluentIcons()
+				if imgObj.Parent then resolveRemoteIcon(imgObj,name) end
+			end)
 		end
 	end
 
