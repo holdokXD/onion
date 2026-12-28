@@ -274,9 +274,9 @@ return function(ctx)
 
 	function ctx.httpFetch(url)
 		local ok,res=pcall(function() return game:HttpGet(url) end)
-		if ok and type(res)=="string" and #res>32 then return res end
+		if ok and type(res)=="string" and #res>32 and not res:match("^404:") then return res end
 		local r=ctx.httpReq({Url=url,Method="GET"})
-		if r and type(r.Body)=="string" and #r.Body>32 then return r.Body end
+		if r and (not r.StatusCode or r.StatusCode==200) and type(r.Body)=="string" and #r.Body>32 then return r.Body end
 		return nil
 	end
 
@@ -308,12 +308,13 @@ return function(ctx)
 		end)
 	end
 
-	local iconCache=(getgenv and getgenv()._onion_icon_cache) or {}
-	if getgenv then getgenv()._onion_icon_cache=iconCache end
+	local iconCache=(getgenv and getgenv()._onion_icon_cache_v2) or {}
+	if getgenv then getgenv()._onion_icon_cache_v2=iconCache end
 
-	local lucideMod,fluentIcons=iconCache.lucide,iconCache.fluent
-	local iconsReady=(lucideMod~=nil or fluentIcons~=nil)
-	local iconQueue,fluentLoading={},false
+	local iconMap=iconCache.map
+	local lucideMod=iconCache.lucide
+	local iconsReady=(type(iconMap)=="table" and next(iconMap)~=nil) or lucideMod~=nil
+	local iconQueue={}
 
 	local function applyAsset(imgObj,val)
 		if not (imgObj and imgObj.Parent) then return false end
@@ -341,46 +342,65 @@ return function(ctx)
 	end
 
 	local function resolveRemoteIcon(imgObj,name)
+		if type(iconMap)=="table" then
+			local v=iconMap[name] or iconMap["lucide-"..name]
+			if v and applyAsset(imgObj,v) then return true end
+		end
 		if lucideMod and type(lucideMod.GetAsset)=="function" then
 			local ok,asset=pcall(lucideMod.GetAsset,name,48)
 			if not (ok and asset) then ok,asset=pcall(lucideMod.GetAsset,name) end
 			if ok and applyAsset(imgObj,asset) then return true end
 		end
-		if fluentIcons then
-			local v=fluentIcons["lucide-"..name] or fluentIcons[name]
-			if v and applyAsset(imgObj,v) then return true end
-		end
 		return false
 	end
 
-	local function loadLuaTable(url,tag)
-		local src=ctx.httpFetch(url)
-		if not src then return nil end
-		local fn=loadstring(src,tag)
-		if not fn then return nil end
-		local ok,res=pcall(fn)
-		return ok and type(res)=="table" and res or nil
-	end
-
-	local function ensureFluentIcons()
-		if fluentIcons or fluentLoading then return end
-		fluentLoading=true
-		local f=loadLuaTable("https://raw.githubusercontent.com/dawid-scripts/Fluent/master/src/Icons.lua","fluent_icons")
-		local assets=f and (type(f.Assets)=="table" and f.Assets or f)
-		if assets then
-			fluentIcons=assets
-			iconCache.fluent=assets
+	local function parseIconMap(src,isJson)
+		local out,cnt={},0
+		if isJson then
+			local ok,data=pcall(S.HS.JSONDecode,S.HS,src)
+			if ok and type(data)=="table" then
+				local tbl=type(data.icons)=="table" and data.icons or (type(data.Assets)=="table" and data.Assets or data)
+				for k,v in pairs(tbl) do
+					if type(k)=="string" and (type(v)=="string" or type(v)=="number") then
+						local clean=k:lower():gsub("^lucide[:%-]",""):gsub("[%s_]+","-")
+						out[clean]=type(v)=="number" and ("rbxassetid://"..tostring(v)) or v
+						cnt+=1
+					end
+				end
+			end
+		else
+			for k,v in src:gmatch('%["([^"]+)"%]%s*=%s*"(rbxassetid://%d+)"') do
+				local clean=k:lower():gsub("^lucide[:%-]",""):gsub("[%s_]+","-")
+				out[clean]=v
+				cnt+=1
+			end
+			if cnt==0 then
+				for k,v in src:gmatch('["\']([%w_%-:]+)["\']%s*%]?%s*=%s*(%d+)') do
+					local clean=k:lower():gsub("^lucide[:%-]",""):gsub("[%s_]+","-")
+					out[clean]="rbxassetid://"..v
+					cnt+=1
+				end
+			end
 		end
-		fluentLoading=false
+		return cnt>0 and out or nil
 	end
 
 	if not iconsReady then
 		task.spawn(function()
-			if not lucideMod then
-				local m=loadLuaTable("https://raw.githubusercontent.com/mstudio45/lucide-roblox-direct/main/source.lua","lucide")
-				if m and type(m.GetAsset)=="function" then
-					lucideMod=m
-					iconCache.lucide=m
+			local sources={
+				{"https://raw.githubusercontent.com/dawid-scripts/Fluent/master/src/Icons.lua",false},
+				{"https://raw.githubusercontent.com/evoincorp/lucideblox/master/src/modules/util/icons.json",true},
+				{"https://raw.githubusercontent.com/Footagesus/Icons/main/lucide/dist/Icons.lua",false}
+			}
+			for _,s in ipairs(sources) do
+				local raw=ctx.httpFetch(s[1])
+				if raw then
+					local parsed=parseIconMap(raw,s[2])
+					if parsed then
+						iconMap=parsed
+						iconCache.map=parsed
+						break
+					end
 				end
 			end
 
@@ -391,8 +411,18 @@ return function(ctx)
 				end
 			end
 
-			if not lucideMod or #missed>0 then
-				ensureFluentIcons()
+			if #missed>0 and not lucideMod then
+				local raw=ctx.httpFetch("https://raw.githubusercontent.com/mstudio45/lucide-roblox-direct/main/source.lua")
+				if raw then
+					local fn=loadstring(raw,"lucide")
+					if fn then
+						local ok,res=pcall(fn)
+						if ok and type(res)=="table" and type(res.GetAsset)=="function" then
+							lucideMod=res
+							iconCache.lucide=res
+						end
+					end
+				end
 				for _,q in ipairs(missed) do
 					if q.img.Parent then resolveRemoteIcon(q.img,q.name) end
 				end
@@ -413,17 +443,13 @@ return function(ctx)
 		end
 		local name=spec:lower():gsub("^lucide[:%-]",""):gsub("[%s_]+","-")
 		name=ICON_ALIAS[name] or name
-		if resolveRemoteIcon(imgObj,name) then return end
 		if ctx.ICONS[name] then
 			applyAsset(imgObj,ctx.ICONS[name])
+			return
 		end
+		if resolveRemoteIcon(imgObj,name) then return end
 		if not iconsReady then
 			table.insert(iconQueue,{img=imgObj,name=name})
-		elseif not fluentIcons then
-			task.spawn(function()
-				ensureFluentIcons()
-				if imgObj.Parent then resolveRemoteIcon(imgObj,name) end
-			end)
 		end
 	end
 
